@@ -90,22 +90,27 @@ describe('Autenticación (HTTP)', () => {
 
     it('devuelve 400 si faltan los campos', async () => {
       const response = await login({}).expect(400);
-      expect(response.body).toMatchObject({
+      expect(response.body).toEqual({
         statusCode: 400,
-        message: expect.arrayContaining([
-          'username es obligatorio',
-          'password es obligatorio',
-        ]) as unknown,
+        message: ['username es obligatorio', 'password es obligatorio'],
+        error: 'Bad Request',
       });
     });
 
     it('devuelve 400 si los campos no son texto', async () => {
       const response = await login({ username: 1, password: true }).expect(400);
       expect(response.body).toMatchObject({
-        message: expect.arrayContaining([
-          'username debe ser texto',
-          'password debe ser texto',
-        ]) as unknown,
+        message: ['username debe ser texto', 'password debe ser texto'],
+      });
+    });
+
+    it('devuelve 400 si un campo supera su largo máximo', async () => {
+      const response = await login({
+        username: 'a'.repeat(101),
+        password: 'Admin123!',
+      }).expect(400);
+      expect(response.body).toMatchObject({
+        message: ['username admite como máximo 100 caracteres'],
       });
     });
 
