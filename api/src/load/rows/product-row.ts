@@ -11,6 +11,8 @@ export const CSV_COLUMNS = [
   'ModifiedBy',
 ] as const;
 
+export type CsvColumn = (typeof CSV_COLUMNS)[number];
+
 /** Línea del archivo, tal como se leyó. */
 export interface SourceLine {
   /** Línea física en el archivo; la cabecera es la línea 1. */

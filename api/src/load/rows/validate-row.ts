@@ -1,6 +1,6 @@
 import { parseCsvLine } from '../csv/parse-csv-line';
 import { parseDate } from './parse-date';
-import { CSV_COLUMNS, ProductRow, SourceLine } from './product-row';
+import { CSV_COLUMNS, CsvColumn, ProductRow, SourceLine } from './product-row';
 
 export type RowValidation =
   { ok: true; row: ProductRow } | { ok: false; reason: string };
@@ -17,7 +17,10 @@ export function validateRow(line: SourceLine): RowValidation {
   try {
     fields = parseCsvLine(line.rawLine);
   } catch (error) {
-    return { ok: false, reason: (error as Error).message };
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : String(error),
+    };
   }
 
   const corrections: string[] = [];
@@ -43,28 +46,37 @@ export function validateRow(line: SourceLine): RowValidation {
     );
   }
 
-  const value = Object.fromEntries(
-    CSV_COLUMNS.map((column, i) => {
-      const trimmed = fields[i].trim();
-      if (trimmed !== fields[i]) {
-        corrections.push(`Espacios alrededor de ${column}`);
-      }
-      return [column, trimmed];
-    }),
-  ) as Record<(typeof CSV_COLUMNS)[number], string>;
+  const trimmed = CSV_COLUMNS.map((column, i) => {
+    const value = fields[i].trim();
+    if (value !== fields[i]) {
+      corrections.push(`Espacios alrededor de ${column}`);
+    }
+    return value;
+  });
+  const [
+    id,
+    upcDescription,
+    upcCode,
+    rawCategoryCode,
+    rawSubCategoryCode,
+    rawDateAdded,
+    rawUpdatedDate,
+    addedBy,
+    modifiedBy,
+  ] = trimmed;
 
-  const upperCode = (column: 'CategoryCode' | 'SubCategoryCode'): string => {
-    const upper = value[column].toUpperCase();
-    if (upper !== value[column]) {
+  const upperCode = (column: CsvColumn, value: string): string => {
+    const upper = value.toUpperCase();
+    if (upper !== value) {
       corrections.push(`${column} en minúsculas: se pasó a mayúsculas`);
     }
     return upper;
   };
-  const categoryCode = upperCode('CategoryCode');
-  const subCategoryCode = upperCode('SubCategoryCode');
+  const categoryCode = upperCode('CategoryCode', rawCategoryCode);
+  const subCategoryCode = upperCode('SubCategoryCode', rawSubCategoryCode);
 
-  if (!UPC_PATTERN.test(value.UpcCode)) {
-    reasons.push(`UpcCode "${value.UpcCode}" no tiene exactamente 12 dígitos`);
+  if (!UPC_PATTERN.test(upcCode)) {
+    reasons.push(`UpcCode "${upcCode}" no tiene exactamente 12 dígitos`);
   }
   if (categoryCode === '') {
     reasons.push('CategoryCode vacía');
@@ -82,10 +94,10 @@ export function validateRow(line: SourceLine): RowValidation {
     );
   }
 
-  const readDate = (column: 'DateAdded' | 'UpdatedDate'): Date | null => {
-    const parsed = parseDate(value[column]);
+  const readDate = (column: CsvColumn, value: string): Date | null => {
+    const parsed = parseDate(value);
     if (!parsed) {
-      reasons.push(`${column} "${value[column]}" no es una fecha válida`);
+      reasons.push(`${column} "${value}" no es una fecha válida`);
       return null;
     }
     if (parsed.format === 'dmy') {
@@ -95,8 +107,8 @@ export function validateRow(line: SourceLine): RowValidation {
     }
     return parsed.date;
   };
-  const dateAdded = readDate('DateAdded');
-  const updatedDate = readDate('UpdatedDate');
+  const dateAdded = readDate('DateAdded', rawDateAdded);
+  const updatedDate = readDate('UpdatedDate', rawUpdatedDate);
 
   if (reasons.length > 0 || !dateAdded || !updatedDate) {
     return { ok: false, reason: reasons.join('; ') };
@@ -107,10 +119,10 @@ export function validateRow(line: SourceLine): RowValidation {
   }
 
   let sourceId: number | null = null;
-  if (/^\d+$/.test(value.Id)) {
-    sourceId = Number(value.Id);
+  if (/^\d+$/.test(id)) {
+    sourceId = Number(id);
   } else {
-    warnings.push(`Id "${value.Id}" no es numérico: source_id queda vacío`);
+    warnings.push(`Id "${id}" no es numérico: source_id queda vacío`);
   }
 
   return {
@@ -118,14 +130,14 @@ export function validateRow(line: SourceLine): RowValidation {
     row: {
       ...line,
       sourceId,
-      upcCode: value.UpcCode,
-      upcDescription: value.UpcDescription === '' ? null : value.UpcDescription,
+      upcCode,
+      upcDescription: upcDescription === '' ? null : upcDescription,
       categoryCode,
       subCategoryCode,
       dateAdded,
       updatedDate,
-      addedBy: value.AddedBy,
-      modifiedBy: value.ModifiedBy,
+      addedBy,
+      modifiedBy,
       corrections,
       warnings,
     },
