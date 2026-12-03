@@ -1,7 +1,7 @@
-import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { buildValidationPipe } from './common/validation-pipe';
 import { setupSwagger } from './swagger';
 
 async function bootstrap() {
@@ -10,16 +10,7 @@ async function bootstrap() {
 
   // Solo el Front puede llamar a la API desde el navegador.
   app.enableCors({ origin: config.getOrThrow<string>('CORS_ORIGIN') });
-
-  // Valida los body con los DTO; rechaza campos que el DTO no declara.
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
-
+  app.useGlobalPipes(buildValidationPipe());
   setupSwagger(app);
 
   await app.listen(config.get<string>('PORT') ?? 3000);

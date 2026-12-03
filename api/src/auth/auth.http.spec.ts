@@ -1,0 +1,193 @@
+import { INestApplication } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { AppController } from '../app.controller';
+import { AppService } from '../app.service';
+import { buildValidationPipe } from '../common/validation-pipe';
+import { User, UserRole } from '../users/entities/user.entity';
+import { AuthModule } from './auth.module';
+import { makeUser, TEST_JWT_SECRET } from './testing/auth-test-utils';
+
+/**
+ * Prueba la autenticación por HTTP con el AuthModule real (guards globales,
+ * ValidationPipe, JwtModule), simulando solo el repositorio de usuarios.
+ */
+
+const USERS = [
+  makeUser({ id: 1 }),
+  makeUser({
+    id: 2,
+    username: 'manager@prueba.local',
+    password: 'Manager123!',
+    role: UserRole.MANAGER,
+  }),
+];
+
+function readAccessToken(body: unknown): string {
+  if (
+    typeof body === 'object' &&
+    body !== null &&
+    'accessToken' in body &&
+    typeof body.accessToken === 'string'
+  ) {
+    return body.accessToken;
+  }
+  throw new Error(`Respuesta sin accessToken: ${JSON.stringify(body)}`);
+}
+
+describe('Autenticación (HTTP)', () => {
+  let app: INestApplication<App>;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+          load: [() => ({ JWT_SECRET: TEST_JWT_SECRET, JWT_EXPIRES_IN: '1h' })],
+        }),
+        AuthModule,
+      ],
+      controllers: [AppController],
+      providers: [AppService],
+    })
+      .overrideProvider(getRepositoryToken(User))
+      .useValue({
+        findOneBy: ({ username }: Pick<User, 'username'>) =>
+          Promise.resolve(USERS.find((u) => u.username === username) ?? null),
+      })
+      .compile();
+
+    app = moduleRef.createNestApplication();
+    app.useGlobalPipes(buildValidationPipe());
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const login = (body: object) =>
+    request(app.getHttpServer()).post('/auth/login').send(body);
+
+  async function tokenFor(username: string, password: string) {
+    const response = await login({ username, password }).expect(200);
+    return readAccessToken(response.body);
+  }
+
+  describe('POST /auth/login', () => {
+    it('devuelve 200 con accessToken', async () => {
+      const response = await login({
+        username: 'admin@prueba.local',
+        password: 'Admin123!',
+      }).expect(200);
+      expect(Object.keys(response.body as object)).toEqual(['accessToken']);
+      expect(readAccessToken(response.body).split('.')).toHaveLength(3);
+    });
+
+    it('devuelve 400 si faltan los campos', async () => {
+      const response = await login({}).expect(400);
+      expect(response.body).toMatchObject({
+        statusCode: 400,
+        message: expect.arrayContaining([
+          'username es obligatorio',
+          'password es obligatorio',
+        ]) as unknown,
+      });
+    });
+
+    it('devuelve 400 si los campos no son texto', async () => {
+      const response = await login({ username: 1, password: true }).expect(400);
+      expect(response.body).toMatchObject({
+        message: expect.arrayContaining([
+          'username debe ser texto',
+          'password debe ser texto',
+        ]) as unknown,
+      });
+    });
+
+    it('devuelve 400 con campos que el DTO no declara', async () => {
+      await login({
+        username: 'admin@prueba.local',
+        password: 'Admin123!',
+        role: 'admin',
+      }).expect(400);
+    });
+
+    it('devuelve el mismo 401 con contraseña incorrecta o usuario inexistente', async () => {
+      const wrongPassword = await login({
+        username: 'admin@prueba.local',
+        password: 'incorrecta',
+      }).expect(401);
+      const unknownUser = await login({
+        username: 'nadie@prueba.local',
+        password: 'incorrecta',
+      }).expect(401);
+
+      expect(wrongPassword.body).toEqual({
+        statusCode: 401,
+        message: 'Credenciales incorrectas',
+        error: 'Unauthorized',
+      });
+      expect(unknownUser.body).toEqual(wrongPassword.body);
+    });
+
+    it('no existe como GET con las credenciales en la URL', async () => {
+      await request(app.getHttpServer())
+        .get('/auth/login?username=admin@prueba.local&password=Admin123!')
+        .expect(404);
+    });
+  });
+
+  describe('GET / (pública)', () => {
+    it('responde sin token', async () => {
+      await request(app.getHttpServer()).get('/').expect(200);
+    });
+  });
+
+  describe('GET /auth/admin-probe (solo admin)', () => {
+    const probe = () => request(app.getHttpServer()).get('/auth/admin-probe');
+
+    it('devuelve 401 sin token', async () => {
+      const response = await probe().expect(401);
+      expect(response.body).toMatchObject({
+        message: 'Falta el token de acceso',
+      });
+    });
+
+    it('devuelve 401 con un token inválido', async () => {
+      const response = await probe()
+        .set('Authorization', 'Bearer no.es.un-token')
+        .expect(401);
+      expect(response.body).toMatchObject({
+        message: 'Token inválido o vencido',
+      });
+    });
+
+    it('devuelve 403 a un manager', async () => {
+      const token = await tokenFor('manager@prueba.local', 'Manager123!');
+      const response = await probe()
+        .set('Authorization', `Bearer ${token}`)
+        .expect(403);
+      expect(response.body).toEqual({
+        statusCode: 403,
+        message: 'No tienes permiso para esta acción',
+        error: 'Forbidden',
+      });
+    });
+
+    it('devuelve 200 a un admin con los datos del token', async () => {
+      const token = await tokenFor('admin@prueba.local', 'Admin123!');
+      const response = await probe()
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect(response.body).toEqual({
+        message: 'Acceso de admin confirmado',
+        user: { id: 1, username: 'admin@prueba.local', role: 'admin' },
+      });
+    });
+  });
+});
