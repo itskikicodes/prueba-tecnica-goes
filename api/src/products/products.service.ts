@@ -87,6 +87,42 @@ export class ProductsService {
     return this.saveAndRespond(product, subCategory);
   }
 
+  /**
+   * Reemplaza los datos editables (PUT con el producto completo). Solo cambian
+   * updatedDate y modifiedBy; dateAdded y addedBy se conservan.
+   */
+  async update(
+    id: number,
+    input: ProductInputDto,
+    username: string,
+  ): Promise<ProductResponseDto> {
+    const product = await this.findEntity(id);
+    const subCategory = await this.resolveSubCategory(input);
+    await this.ensureUpcAvailable(input.upcCode, id);
+
+    Object.assign(product, {
+      upcCode: input.upcCode,
+      upcDescription: normalizeDescription(input.upcDescription),
+      subCategoryCode: subCategory.code,
+      // La relación cargada manda sobre la columna al guardar: se reemplaza.
+      subCategory,
+      updatedDate: nowWithoutMilliseconds(),
+      modifiedBy: username,
+    });
+    return this.saveAndRespond(product, subCategory);
+  }
+
+  /** Elimina el producto; 404 si no existe. */
+  async remove(id: number): Promise<void> {
+    const result =
+      id >= 1 && id <= MAX_ID
+        ? await this.productsRepository.delete({ id })
+        : undefined;
+    if (!result?.affected) {
+      throw new NotFoundException(PRODUCT_NOT_FOUND);
+    }
+  }
+
   /** Producto con su subcategoría; 404 si no existe. */
   private async findEntity(id: number): Promise<Product> {
     // Fuera del rango de la columna no hay producto, y Postgres respondería

@@ -1,8 +1,19 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Put,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -85,5 +96,55 @@ export class ProductsController {
     @CurrentUser() user: VerifiedJwtPayload,
   ): Promise<ProductResponseDto> {
     return this.productsService.create(input, user.username);
+  }
+
+  @Put(':id')
+  @Roles(UserRole.ADMIN)
+  @ApiAdminOnly()
+  @ApiOperation({
+    summary: 'Editar un producto',
+    description:
+      'Solo admin. Recibe el producto completo. La API actualiza updatedDate y modifiedBy; dateAdded y addedBy no cambian.',
+  })
+  @ApiParam(ID_PARAM)
+  @ApiOkResponse({ type: ProductResponseDto })
+  @ApiBadRequestResponse({
+    description:
+      'Id inválido, body inválido, campos no permitidos, o categoría y subcategoría que no existen o no corresponden.',
+    type: ErrorResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'El producto no existe.',
+    type: ErrorResponseDto,
+  })
+  @ApiConflictResponse({
+    description: 'Otro producto ya usa el código UPC.',
+    type: ErrorResponseDto,
+  })
+  update(
+    @Param('id', ParseIdPipe) id: number,
+    @Body() input: ProductInputDto,
+    @CurrentUser() user: VerifiedJwtPayload,
+  ): Promise<ProductResponseDto> {
+    return this.productsService.update(id, input, user.username);
+  }
+
+  @Delete(':id')
+  @Roles(UserRole.ADMIN)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiAdminOnly()
+  @ApiOperation({ summary: 'Eliminar un producto', description: 'Solo admin.' })
+  @ApiParam(ID_PARAM)
+  @ApiNoContentResponse({ description: 'Producto eliminado; sin body.' })
+  @ApiBadRequestResponse({
+    description: 'El id no es un número entero positivo.',
+    type: ErrorResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'El producto no existe.',
+    type: ErrorResponseDto,
+  })
+  remove(@Param('id', ParseIdPipe) id: number): Promise<void> {
+    return this.productsService.remove(id);
   }
 }

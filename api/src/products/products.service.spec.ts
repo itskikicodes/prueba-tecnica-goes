@@ -5,7 +5,13 @@ import {
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { FindManyOptions, FindOneOptions, QueryFailedError } from 'typeorm';
+import {
+  DeleteResult,
+  FindManyOptions,
+  FindOneOptions,
+  FindOptionsWhere,
+  QueryFailedError,
+} from 'typeorm';
 import { CategoriesService } from '../categories/categories.service';
 import { Category } from '../categories/entities/category.entity';
 import { SubCategory } from '../categories/entities/sub-category.entity';
@@ -55,6 +61,7 @@ describe('ProductsService', () => {
     find: jest.fn<Promise<Product[]>, [FindManyOptions<Product>]>(),
     findOne: jest.fn<Promise<Product | null>, [FindOneOptions<Product>]>(),
     save: jest.fn<Promise<Product>, [Product]>(),
+    delete: jest.fn<Promise<DeleteResult>, [FindOptionsWhere<Product>]>(),
   };
   const categories = {
     findCategory: jest.fn<Promise<Category | null>, [string]>(),
@@ -301,6 +308,129 @@ describe('ProductsService', () => {
         products.findOne.mockResolvedValue(makeProduct({ id: 7 }));
         await reasons({ categoryCode: 'XXX' });
       });
+    });
+  });
+
+  describe('update', () => {
+    const existing = () =>
+      makeProduct({
+        id: 21,
+        sourceId: 102,
+        addedBy: 'mrivera',
+        modifiedBy: 'mrivera',
+      });
+
+    /** findOne responde según la consulta: por id o por UPC. */
+    function mockFindOne(byId: Product | null, byUpc: Product | null) {
+      products.findOne.mockImplementation((options) =>
+        Promise.resolve(
+          options.where && 'upcCode' in options.where ? byUpc : byId,
+        ),
+      );
+    }
+
+    it('reemplaza los datos editables y conserva dateAdded, addedBy y sourceId', async () => {
+      mockFindOne(existing(), null);
+
+      const result = await service.update(
+        21,
+        input({
+          upcCode: '000000000999',
+          upcDescription: 'Leche',
+          categoryCode: 'LAC',
+          subCategoryCode: 'LAC-LEC',
+        }),
+        'admin@prueba.local',
+      );
+
+      expect(result).toEqual({
+        id: 21,
+        upcCode: '000000000999',
+        upcDescription: 'Leche',
+        categoryCode: 'LAC',
+        subCategoryCode: 'LAC-LEC',
+        dateAdded: '2026-03-10T15:20:00Z',
+        updatedDate: NOW_ISO,
+        addedBy: 'mrivera',
+        modifiedBy: 'admin@prueba.local',
+        sourceId: 102,
+      });
+      const [saved] = products.save.mock.calls[0];
+      expect(saved.subCategoryCode).toBe('LAC-LEC');
+      expect(saved.subCategory.code).toBe('LAC-LEC');
+      expect(saved.updatedDate).toEqual(new Date('2026-12-03T10:20:30.000Z'));
+      expect(saved.dateAdded).toEqual(new Date('2026-03-10T15:20:00.000Z'));
+    });
+
+    it('permite conservar el UPC del mismo producto', async () => {
+      mockFindOne(existing(), existing());
+      await expect(
+        service.update(
+          21,
+          input({ upcCode: '010433218194' }),
+          'admin@prueba.local',
+        ),
+      ).resolves.toMatchObject({ upcCode: '010433218194' });
+    });
+
+    it('responde 409 si otro producto usa el UPC', async () => {
+      mockFindOne(existing(), makeProduct({ id: 99 }));
+      const error = await rejection(
+        service.update(21, input(), 'admin@prueba.local'),
+      );
+      expect(error).toBeInstanceOf(ConflictException);
+      expect(products.save).not.toHaveBeenCalled();
+    });
+
+    it('responde 409 si la base rechaza el UPC por una petición simultánea', async () => {
+      mockFindOne(existing(), null);
+      products.save.mockRejectedValue(uniqueViolation('uq_products_upc_code'));
+      await expect(
+        service.update(21, input(), 'admin@prueba.local'),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('responde 404 si el producto no existe, antes de validar el body', async () => {
+      mockFindOne(null, null);
+      const error = await rejection(
+        service.update(999, input({ categoryCode: 'XXX' }), 'admin'),
+      );
+      expect(error).toBeInstanceOf(NotFoundException);
+      expect(categories.findCategory).not.toHaveBeenCalled();
+    });
+
+    it('responde 400 si la subcategoría no pertenece a la categoría', async () => {
+      mockFindOne(existing(), null);
+      await expect(
+        service.update(
+          21,
+          input({ categoryCode: 'BEB', subCategoryCode: 'LAC-LEC' }),
+          'admin@prueba.local',
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(products.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('remove', () => {
+    it('elimina el producto', async () => {
+      products.delete.mockResolvedValue({ raw: [], affected: 1 });
+      await expect(service.remove(21)).resolves.toBeUndefined();
+      expect(products.delete).toHaveBeenCalledWith({ id: 21 });
+    });
+
+    it('responde 404 si no existe', async () => {
+      products.delete.mockResolvedValue({ raw: [], affected: 0 });
+      const error = await rejection(service.remove(999));
+      expect(error).toBeInstanceOf(NotFoundException);
+      expect(error).toHaveProperty('message', PRODUCT_NOT_FOUND);
+    });
+
+    it('responde 404 sin consultar la base con un id fuera de rango', async () => {
+      await expect(service.remove(99_999_999_999)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(products.delete).not.toHaveBeenCalled();
     });
   });
 });
