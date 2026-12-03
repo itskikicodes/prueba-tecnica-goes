@@ -100,3 +100,51 @@ Se mantiene lo demás: JWT firmado con HS256, el rol dentro del token, 401 sin t
 - Cada endpoint documenta su descripción, body, respuestas posibles (200, 400, 401, 403, 404) y si pide token.
 - El plugin de Swagger del CLI de Nest (`nest-cli.json`) genera la documentación de los DTOs a partir de sus tipos.
 - Cada endpoint nuevo se documenta en el mismo commit en que se crea.
+
+## Productos y categorías
+
+### Endpoints
+
+| Método | Ruta | Rol |
+|---|---|---|
+| GET | `/products` | admin, manager |
+| GET | `/products/:id` | admin, manager |
+| POST | `/products` | admin |
+| PUT | `/products/:id` | admin |
+| DELETE | `/products/:id` | admin |
+| GET | `/categories` | admin, manager |
+| GET | `/categories/:categoryCode/subcategories` | admin, manager |
+
+Editar usa `PUT` (el formulario envía el producto completo). Eliminar usa `DELETE` (ver "Autenticación y roles").
+
+### Cambios respecto al enunciado
+
+| El enunciado pide | Se implementa | Motivo |
+|---|---|---|
+| El formulario envía `DateAdded`, `AddedBy`, `UpdatedDate` y `ModifiedBy` y se guardan tal cual | Los pone la API: usuarios desde el token, fechas del servidor en UTC. Si el body los trae, 400. Al editar, `dateAdded` y `addedBy` no cambian | Si el cliente los envía, cualquiera puede registrar a otro usuario o fechas falsas |
+| Un error inesperado devuelve el mensaje técnico completo | `500` con "Error inesperado" y un `errorId`; el detalle completo queda en el log con ese `errorId` | Soporte encuentra el error por su `errorId` sin exponer detalles internos |
+
+### Reglas
+
+- **Body de crear y editar:** `upcCode`, `upcDescription` (opcional), `categoryCode`, `subCategoryCode`. Cualquier otro campo → 400.
+- **UPC:** texto de exactamente 12 dígitos → si no, 400. Repetido → 409 "El código UPC ya existe". La restricción única de la base cubre peticiones simultáneas.
+- **Categoría y SubCategoría:** obligatorias (400); deben existir y la SubCategoría debe pertenecer a la Categoría (400 con el motivo). Se guarda solo la SubCategoría.
+- **Respuesta de un producto:** `id`, `upcCode` (12 dígitos, con ceros a la izquierda), `upcDescription`, `categoryCode`, `subCategoryCode`, `dateAdded`, `updatedDate`, `addedBy`, `modifiedBy`, `sourceId`.
+- **Fechas:** formato exacto del enunciado, `2026-01-15T14:30:00Z`, sin milisegundos.
+- **`:id`:** no numérico → 400; inexistente → 404 "El producto no existe".
+- **Listado:** todos los productos, sin paginación, ordenados por `id`.
+- **Subcategorías de una categoría inexistente:** 404.
+
+### Errores
+
+Un filtro global deja todas las respuestas de error con la misma forma y en español, incluidas las de validación de campos extra y JSON mal formado:
+
+```json
+{ "statusCode": 400, "error": "Bad Request", "message": ["upcCode debe tener exactamente 12 dígitos"] }
+```
+
+`message` es **siempre una lista de textos**, en todos los códigos (400, 401, 403, 404, 409, 413 y 500), con un solo elemento cuando hay un solo mensaje. Así el Front muestra los errores de la misma forma en todos los casos. Un error inesperado agrega `errorId`:
+
+```json
+{ "statusCode": 500, "error": "Internal Server Error", "message": ["Error inesperado"], "errorId": "3f2b8c1e-…" }
+```

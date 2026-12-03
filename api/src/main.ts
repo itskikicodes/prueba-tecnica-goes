@@ -1,17 +1,18 @@
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { buildValidationPipe } from './common/validation-pipe';
+import { configureApp } from './common/configure-app';
 import { setupSwagger } from './swagger';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // El parser de body lo registra configureApp, con los errores traducidos.
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
   const config = app.get(ConfigService);
 
   // Solo el Front puede llamar a la API desde el navegador. Con una lista,
   // los orígenes que no coinciden no reciben encabezados CORS.
   app.enableCors({ origin: [config.getOrThrow<string>('CORS_ORIGIN')] });
-  app.useGlobalPipes(buildValidationPipe());
+  configureApp(app);
   setupSwagger(app);
 
   await app.listen(config.get<string>('PORT') ?? 3000);

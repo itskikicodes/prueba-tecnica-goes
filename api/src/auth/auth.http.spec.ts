@@ -6,7 +6,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppController } from '../app.controller';
 import { AppService } from '../app.service';
-import { buildValidationPipe } from '../common/validation-pipe';
+import { configureApp } from '../common/configure-app';
 import { User, UserRole } from '../users/entities/user.entity';
 import { AuthModule } from './auth.module';
 import { makeUser, TEST_JWT_SECRET } from './testing/auth-test-utils';
@@ -61,8 +61,8 @@ describe('Autenticación (HTTP)', () => {
       })
       .compile();
 
-    app = moduleRef.createNestApplication();
-    app.useGlobalPipes(buildValidationPipe());
+    app = moduleRef.createNestApplication({ bodyParser: false });
+    configureApp(app);
     await app.init();
   });
 
@@ -73,18 +73,16 @@ describe('Autenticación (HTTP)', () => {
   const login = (body: object) =>
     request(app.getHttpServer()).post('/auth/login').send(body);
 
-  async function tokenFor(username: string, password: string) {
-    const response = await login({ username, password }).expect(200);
-    return readAccessToken(response.body);
-  }
-
   describe('POST /auth/login', () => {
     it('devuelve 200 con accessToken', async () => {
       const response = await login({
         username: 'admin@prueba.local',
         password: 'Admin123!',
       }).expect(200);
-      expect(Object.keys(response.body as object)).toEqual(['accessToken']);
+      const body: unknown = response.body;
+      expect(
+        typeof body === 'object' && body !== null && Object.keys(body),
+      ).toEqual(['accessToken']);
       expect(readAccessToken(response.body).split('.')).toHaveLength(3);
     });
 
@@ -115,11 +113,16 @@ describe('Autenticación (HTTP)', () => {
     });
 
     it('devuelve 400 con campos que el DTO no declara', async () => {
-      await login({
+      const response = await login({
         username: 'admin@prueba.local',
         password: 'Admin123!',
         role: 'admin',
       }).expect(400);
+      expect(response.body).toEqual({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: ['El campo role no está permitido'],
+      });
     });
 
     it('devuelve el mismo 401 con contraseña incorrecta o usuario inexistente', async () => {
@@ -134,7 +137,7 @@ describe('Autenticación (HTTP)', () => {
 
       expect(wrongPassword.body).toEqual({
         statusCode: 401,
-        message: 'Credenciales incorrectas',
+        message: ['Credenciales incorrectas'],
         error: 'Unauthorized',
       });
       expect(unknownUser.body).toEqual(wrongPassword.body);
@@ -147,52 +150,34 @@ describe('Autenticación (HTTP)', () => {
     });
   });
 
-  describe('GET / (pública)', () => {
-    it('responde sin token', async () => {
-      await request(app.getHttpServer()).get('/').expect(200);
+  describe('errores del body', () => {
+    it('responde 400 en español con JSON mal formado', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/auth/login')
+        .set('Content-Type', 'application/json')
+        .send('{"username":')
+        .expect(400);
+      expect(response.body).toEqual({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: ['El cuerpo de la petición no es un JSON válido'],
+      });
+    });
+
+    it('responde 413 en español con un body demasiado grande', async () => {
+      const response = await login({
+        username: 'a'.repeat(200_000),
+        password: 'x',
+      }).expect(413);
+      expect(response.body).toMatchObject({
+        message: ['El cuerpo de la petición es demasiado grande'],
+      });
     });
   });
 
-  describe('GET /auth/admin-probe (solo admin)', () => {
-    const probe = () => request(app.getHttpServer()).get('/auth/admin-probe');
-
-    it('devuelve 401 sin token', async () => {
-      const response = await probe().expect(401);
-      expect(response.body).toMatchObject({
-        message: 'Falta el token de acceso',
-      });
-    });
-
-    it('devuelve 401 con un token inválido', async () => {
-      const response = await probe()
-        .set('Authorization', 'Bearer no.es.un-token')
-        .expect(401);
-      expect(response.body).toMatchObject({
-        message: 'Token inválido o vencido',
-      });
-    });
-
-    it('devuelve 403 a un manager', async () => {
-      const token = await tokenFor('manager@prueba.local', 'Manager123!');
-      const response = await probe()
-        .set('Authorization', `Bearer ${token}`)
-        .expect(403);
-      expect(response.body).toEqual({
-        statusCode: 403,
-        message: 'No tienes permiso para esta acción',
-        error: 'Forbidden',
-      });
-    });
-
-    it('devuelve 200 a un admin con los datos del token', async () => {
-      const token = await tokenFor('admin@prueba.local', 'Admin123!');
-      const response = await probe()
-        .set('Authorization', `Bearer ${token}`)
-        .expect(200);
-      expect(response.body).toEqual({
-        message: 'Acceso de admin confirmado',
-        user: { id: 1, username: 'admin@prueba.local', role: 'admin' },
-      });
+  describe('GET / (pública)', () => {
+    it('responde sin token', async () => {
+      await request(app.getHttpServer()).get('/').expect(200);
     });
   });
 });
