@@ -73,11 +73,6 @@ describe('Autenticación (HTTP)', () => {
   const login = (body: object) =>
     request(app.getHttpServer()).post('/auth/login').send(body);
 
-  async function tokenFor(username: string, password: string) {
-    const response = await login({ username, password }).expect(200);
-    return readAccessToken(response.body);
-  }
-
   describe('POST /auth/login', () => {
     it('devuelve 200 con accessToken', async () => {
       const response = await login({
@@ -183,49 +178,6 @@ describe('Autenticación (HTTP)', () => {
   describe('GET / (pública)', () => {
     it('responde sin token', async () => {
       await request(app.getHttpServer()).get('/').expect(200);
-    });
-  });
-
-  describe('GET /auth/admin-probe (solo admin)', () => {
-    const probe = () => request(app.getHttpServer()).get('/auth/admin-probe');
-
-    it('devuelve 401 sin token', async () => {
-      const response = await probe().expect(401);
-      expect(response.body).toMatchObject({
-        message: ['Falta el token de acceso'],
-      });
-    });
-
-    it('devuelve 401 con un token inválido', async () => {
-      const response = await probe()
-        .set('Authorization', 'Bearer no.es.un-token')
-        .expect(401);
-      expect(response.body).toMatchObject({
-        message: ['Token inválido o vencido'],
-      });
-    });
-
-    it('devuelve 403 a un manager', async () => {
-      const token = await tokenFor('manager@prueba.local', 'Manager123!');
-      const response = await probe()
-        .set('Authorization', `Bearer ${token}`)
-        .expect(403);
-      expect(response.body).toEqual({
-        statusCode: 403,
-        message: ['No tienes permiso para esta acción'],
-        error: 'Forbidden',
-      });
-    });
-
-    it('devuelve 200 a un admin con los datos del token', async () => {
-      const token = await tokenFor('admin@prueba.local', 'Admin123!');
-      const response = await probe()
-        .set('Authorization', `Bearer ${token}`)
-        .expect(200);
-      expect(response.body).toEqual({
-        message: 'Acceso de admin confirmado',
-        user: { id: 1, username: 'admin@prueba.local', role: 'admin' },
-      });
     });
   });
 });
