@@ -92,3 +92,11 @@ Se mantiene lo demás: JWT firmado con HS256, el rol dentro del token, 401 sin t
 - Un guard de token **global** protege todas las rutas; las que no piden token se marcan con `@Public()` (el login).
 - Un guard de roles lee `@Roles(...)` en cada ruta: **los permisos se declaran por ruta, no por método HTTP**. Crear, editar y eliminar llevan `@Roles('admin')`; las consultas no llevan etiqueta y las puede usar cualquier usuario con sesión.
 - Los guards se escriben con `@nestjs/jwt`, sin Passport, para que el flujo se lea completo en pocos archivos.
+
+## Documentación de la API
+
+- Swagger con `@nestjs/swagger` (versión compatible con Nest 11 y CommonJS), disponible en `http://localhost:3000/docs`.
+- Esquema de autenticación Bearer, para probar las rutas protegidas desde la página con el botón **Authorize**.
+- Cada endpoint documenta su descripción, body, respuestas posibles (200, 400, 401, 403, 404) y si pide token.
+- El plugin de Swagger del CLI de Nest (`nest-cli.json`) genera la documentación de los DTOs a partir de sus tipos.
+- Cada endpoint nuevo se documenta en el mismo commit en que se crea.
