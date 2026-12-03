@@ -22,7 +22,8 @@
     "migration:generate": "pnpm typeorm migration:generate",
     "migration:run": "pnpm typeorm migration:run",
     "migration:revert": "pnpm typeorm migration:revert",
-    "migration:show": "pnpm typeorm migration:show"
+    "migration:show": "pnpm typeorm migration:show",
+    "load": "ts-node src/load/load.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
