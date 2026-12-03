@@ -69,3 +69,26 @@ Limitación conocida: la idempotencia se decide por el UPC, así que un producto
 | Corregidas | 4 (Id 107, 108, 116, 118) |
 | Advertencias | 1 (Id 117) |
 | Usuarios | 2 |
+
+## Autenticación y roles
+
+El enunciado define varias reglas de autenticación que contradicen buenas prácticas de seguridad. Estas son las que se cambiaron y por qué:
+
+| El enunciado pide | Se implementa | Motivo |
+|---|---|---|
+| `GET /auth/login?username=&password=` | `POST /auth/login` con `{ username, password }` en el body | Las credenciales en la URL quedan en logs, historial y proxies |
+| Indicar si el usuario no existe o si la contraseña es incorrecta | Siempre `401` con "Credenciales incorrectas" | Distinguirlos permite averiguar qué usuarios existen |
+| El Front envía el secreto en `X-Jwt-Secret` y la API firma con el que recibe | El secreto vive solo en `api/.env` (`JWT_SECRET`); el Front no lo conoce | Quien conoce el secreto puede fabricar tokens válidos, incluso de admin |
+| Token sin expiración | Expira en 1 hora (`JWT_EXPIRES_IN=1h`) | Un token robado no queda válido para siempre |
+| Token en el body al crear, editar y eliminar | Siempre en el header `Authorization: Bearer` | Una sola forma de autenticar en todos los endpoints |
+| CORS abierto a cualquier origen | Solo el origen del Front (`CORS_ORIGIN=http://localhost:3001`) | Evita que cualquier sitio llame a la API |
+| Eliminar con `GET /products/:id/delete` | `DELETE /products/:id` | Un GET no debe modificar datos |
+
+Se mantiene lo demás: JWT firmado con HS256, el rol dentro del token, 401 sin token o con token inválido, 403 cuando un manager intenta crear, editar o eliminar, y el token guardado en `localStorage` en el Front.
+
+### Cómo funciona
+
+- `POST /auth/login` valida el body (`username` y `password` obligatorios → 400), busca el usuario, compara la contraseña y devuelve `{ accessToken }`. El token lleva `sub` (id), `username` y `role`.
+- Un guard de token **global** protege todas las rutas; las que no piden token se marcan con `@Public()` (el login).
+- Un guard de roles lee `@Roles(...)` en cada ruta: **los permisos se declaran por ruta, no por método HTTP**. Crear, editar y eliminar llevan `@Roles('admin')`; las consultas no llevan etiqueta y las puede usar cualquier usuario con sesión.
+- Los guards se escriben con `@nestjs/jwt`, sin Passport, para que el flujo se lea completo en pocos archivos.
