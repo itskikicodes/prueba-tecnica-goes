@@ -1,15 +1,22 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiCreatedResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import type { VerifiedJwtPayload } from '../auth/jwt-payload';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { ParseIdPipe } from '../common/pipes/parse-id.pipe';
-import { ApiAuth } from '../common/swagger/api-auth.decorator';
+import { ApiAdminOnly, ApiAuth } from '../common/swagger/api-auth.decorator';
+import { UserRole } from '../users/entities/user.entity';
+import { ProductInputDto } from './dto/product-input.dto';
 import { ProductResponseDto } from './dto/product-response.dto';
 import { ProductsService } from './products.service';
 
@@ -53,5 +60,30 @@ export class ProductsController {
   })
   findOne(@Param('id', ParseIdPipe) id: number): Promise<ProductResponseDto> {
     return this.productsService.findOne(id);
+  }
+
+  @Post()
+  @Roles(UserRole.ADMIN)
+  @ApiAdminOnly()
+  @ApiOperation({
+    summary: 'Crear un producto',
+    description:
+      'Solo admin. Fechas y usuarios de auditoría los pone la API (usuario del token, hora del servidor en UTC).',
+  })
+  @ApiCreatedResponse({ type: ProductResponseDto })
+  @ApiBadRequestResponse({
+    description:
+      'Body inválido, campos no permitidos (como addedBy o dateAdded), o categoría y subcategoría que no existen o no corresponden.',
+    type: ErrorResponseDto,
+  })
+  @ApiConflictResponse({
+    description: 'El código UPC ya existe.',
+    type: ErrorResponseDto,
+  })
+  create(
+    @Body() input: ProductInputDto,
+    @CurrentUser() user: VerifiedJwtPayload,
+  ): Promise<ProductResponseDto> {
+    return this.productsService.create(input, user.username);
   }
 }
