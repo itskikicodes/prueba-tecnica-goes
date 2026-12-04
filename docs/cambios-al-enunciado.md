@@ -20,7 +20,7 @@ Criterio general:
 
 | Enunciado | Dónde lo pide | Se implementó | Por qué |
 |---|---|---|---|
-| El Front envía el `JWT_SECRET` (`X-Jwt-Secret`) y la API firma con el que recibe | §7, HU-03 #1 y #4 | El secreto vive solo en la API (`api/.env`) | Quien conoce el secreto puede fabricar un token de admin. Si la API acepta cualquier secreto, la autenticación no protege nada |
+| El Front envía el `JWT_SECRET` (`X-Jwt-Secret`) y la API firma con el que recibe | §7, HU-03 #1 y #4 | El secreto lo conoce solo la API (`JWT_SECRET` en el `.env`; el Front no lo lee) | Quien conoce el secreto puede fabricar un token de admin. Si la API acepta cualquier secreto, la autenticación no protege nada |
 | El token no expira | §7, HU-03 (DoD) | Expira en 1 hora | Un token robado dejaría de servir; una hora alcanza para una sesión de trabajo |
 | El login indica si el usuario no existe o si la contraseña es incorrecta | HU-03 #2 | Siempre `401` "Credenciales incorrectas" | Distinguirlos permite averiguar qué usuarios existen |
 | CORS para cualquier origen | HU-03 (notas) | Solo el origen del Front (`CORS_ORIGIN`) | Evita que cualquier sitio llame a la API desde el navegador del usuario |
@@ -37,6 +37,8 @@ Criterio general:
 ## 4. Requisitos que se mantuvieron (puntos de mejora)
 
 No contradicen ningún principio que el enunciado pida y responden a una necesidad del negocio, así que se cumplieron tal cual.
+
+**¿Por qué la contraseña legible se mantiene, si los demás cambios son de seguridad?** Los cambios de las secciones 1 y 2 conservan todo lo que el enunciado pide y solo lo implementan de forma segura: el login sigue existiendo, el token sigue llevando el rol, los errores siguen identificándose. Guardar la contraseña con hash eliminaría una funcionalidad pedida explícitamente: que soporte la consulte cuando un usuario la olvida. Cambiarla es una decisión del negocio, no técnica; por eso se mantiene y queda como la mejora más importante.
 
 | Requisito | Dónde lo pide | Por qué se mantuvo | Mejora posible |
 |---|---|---|---|

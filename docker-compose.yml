@@ -30,13 +30,14 @@ services:
   api:
     build: ./api
     restart: unless-stopped
-    # Mismas variables que en local (JWT_SECRET, JWT_EXPIRES_IN...); las de
+    # El mismo .env de la raíz (JWT_SECRET, JWT_EXPIRES_IN...); las de
     # "environment" tienen prioridad sobre las del archivo.
-    env_file: ./api/.env
+    env_file: ./.env
     environment:
       # Dentro de la red de Compose la base es el servicio "db", no localhost.
       DATABASE_URL: postgresql://${POSTGRES_USER:-prueba}:${POSTGRES_PASSWORD:-prueba123}@db:5432/${POSTGRES_DB:-productos_upc}
-      PORT: "3000"
+      # Puerto dentro del contenedor; el de la máquina es API_PORT (abajo).
+      API_PORT: "3000"
       CORS_ORIGIN: http://localhost:${WEB_PORT:-3001}
     ports:
       - "${API_PORT:-3000}:3000"
