@@ -1,0 +1,277 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { AlertCircleIcon } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
+
+import { ReadOnlyBadge } from "@/components/shared/read-only-badge";
+import { SectionCard } from "@/components/shared/section-card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  useCategories,
+  useSubCategories,
+} from "@/features/categories/hooks/use-categories";
+import { auditEntries } from "@/features/products/lib/audit-entries";
+import {
+  productInputSchema,
+  UPC_CODE_LENGTH,
+  type Product,
+  type ProductInput,
+} from "@/schemas/product.schema";
+
+interface ProductFormProps {
+  /** Producto a editar; sin él, el formulario crea uno nuevo. */
+  product?: Product;
+}
+
+function toFormValues(product?: Product): ProductInput {
+  return {
+    upcDescription: product?.upcDescription ?? "",
+    upcCode: product?.upcCode ?? "",
+    categoryCode: product?.categoryCode ?? "",
+    subCategoryCode: product?.subCategoryCode ?? "",
+  };
+}
+
+export function ProductForm({ product }: ProductFormProps) {
+  const router = useRouter();
+  const isEdit = product !== undefined;
+  const cancelHref = isEdit ? `/products/${product.id}` : "/products";
+
+  const form = useForm<ProductInput>({
+    resolver: zodResolver(productInputSchema),
+    defaultValues: toFormValues(product),
+  });
+  const categoryCode = useWatch({ control: form.control, name: "categoryCode" });
+  const { data: categories } = useCategories();
+  const { data: subcategories } = useSubCategories(categoryCode || null);
+
+  const errorCount = Object.keys(form.formState.errors).length;
+
+  function onSubmit() {
+    // F1: datos de ejemplo. En F2 se envía con POST/PUT /products.
+    toast.success("Producto guardado", {
+      description: "Con datos de ejemplo: se guardará al conectar la API.",
+    });
+    router.push("/products");
+  }
+
+  return (
+    <form
+      noValidate
+      onSubmit={form.handleSubmit(onSubmit)}
+      className="flex flex-col gap-4"
+    >
+      {errorCount > 0 && (
+        <Alert variant="destructive">
+          <AlertCircleIcon />
+          <AlertTitle>No se pudo guardar</AlertTitle>
+          <AlertDescription>
+            {errorCount === 1
+              ? "Revisa 1 campo marcado en rojo."
+              : `Revisa los ${errorCount} campos marcados en rojo.`}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <SectionCard
+        title="Identificación"
+        description="Nombre y código con el que se identifica el producto."
+      >
+        <FieldGroup className="gap-6">
+          <Controller
+            control={form.control}
+            name="upcDescription"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="upcDescription">Descripción</FieldLabel>
+                <Input
+                  {...field}
+                  id="upcDescription"
+                  placeholder="Ej. Agua purificada 600 ml"
+                  aria-invalid={fieldState.invalid}
+                />
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="upcCode"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="upcCode">Código UPC *</FieldLabel>
+                <div className="relative">
+                  <Input
+                    {...field}
+                    onChange={(e) =>
+                      field.onChange(
+                        e.target.value.replace(/\D/g, "").slice(0, UPC_CODE_LENGTH),
+                      )
+                    }
+                    id="upcCode"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="000000000000"
+                    aria-invalid={fieldState.invalid}
+                    aria-describedby="upcCode-help"
+                    className="pr-14 font-mono"
+                  />
+                  <span
+                    className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground tabular-nums"
+                    aria-hidden="true"
+                  >
+                    {field.value.length}/{UPC_CODE_LENGTH}
+                  </span>
+                </div>
+                {fieldState.error ? (
+                  <FieldError errors={[fieldState.error]} />
+                ) : (
+                  <FieldDescription id="upcCode-help">
+                    Solo números, exactamente {UPC_CODE_LENGTH} dígitos. Debe ser
+                    único en el catálogo.
+                  </FieldDescription>
+                )}
+              </Field>
+            )}
+          />
+        </FieldGroup>
+      </SectionCard>
+
+      <SectionCard
+        title="Clasificación"
+        description="La subcategoría debe pertenecer a la categoría elegida."
+      >
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
+          <Controller
+            control={form.control}
+            name="categoryCode"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="categoryCode">Categoría *</FieldLabel>
+                <Select
+                  value={field.value}
+                  onValueChange={(value) => {
+                    field.onChange(value);
+                    form.setValue("subCategoryCode", "");
+                  }}
+                >
+                  <SelectTrigger
+                    id="categoryCode"
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    aria-invalid={fieldState.invalid}
+                    className="w-full"
+                  >
+                    <SelectValue placeholder="Selecciona una categoría" />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    {categories.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.code}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="subCategoryCode"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid} data-disabled={!categoryCode}>
+                <FieldLabel htmlFor="subCategoryCode">Subcategoría *</FieldLabel>
+                <Select
+                  // La key reinicia el Select al cambiar la categoría, para que
+                  // vuelva a mostrar el placeholder.
+                  key={categoryCode}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  disabled={!categoryCode}
+                >
+                  <SelectTrigger
+                    id="subCategoryCode"
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    aria-invalid={fieldState.invalid}
+                    className="w-full"
+                  >
+                    <SelectValue
+                      placeholder={
+                        categoryCode
+                          ? "Selecciona una subcategoría"
+                          : "Primero elige una categoría"
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    {subcategories.map((s) => (
+                      <SelectItem key={s.code} value={s.code}>
+                        {s.code}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {fieldState.error ? (
+                  <FieldError errors={[fieldState.error]} />
+                ) : (
+                  <FieldDescription>
+                    Al cambiar la categoría se limpia esta selección.
+                  </FieldDescription>
+                )}
+              </Field>
+            )}
+          />
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Auditoría" badge={<ReadOnlyBadge />} variant="muted">
+        {isEdit ? (
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-4">
+            {auditEntries(product).map(({ label, value }) => (
+              <div key={label} className="flex flex-col gap-1">
+                <dt className="text-[13px] text-muted-foreground">{label}</dt>
+                <dd className="text-sm font-medium">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            La fecha de alta, la última modificación y los usuarios se asignan al
+            guardar.
+          </p>
+        )}
+      </SectionCard>
+
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button asChild variant="outline">
+          <Link href={cancelHref}>Cancelar</Link>
+        </Button>
+        <Button type="submit">
+          {isEdit ? "Guardar cambios" : "Guardar producto"}
+        </Button>
+      </div>
+    </form>
+  );
+}

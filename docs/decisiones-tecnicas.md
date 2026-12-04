@@ -148,3 +148,51 @@ Un filtro global deja todas las respuestas de error con la misma forma y en espa
 ```json
 { "statusCode": 500, "error": "Internal Server Error", "message": ["Error inesperado"], "errorId": "3f2b8c1e-…" }
 ```
+
+## Frontend
+
+### Diseño
+
+El diseño está en el canvas "Catálogo de Productos UPC" (https://claude.ai/artifact/5cyxrtKi87Kdrk5ApmQiU2), página **"v2 · shadcn/ui"**. La página "v1" es una versión anterior y no se usa.
+
+Ajustes respecto al diseño:
+
+- **Sin pantalla de "Carga inicial"** ni su entrada en el menú: la carga es el comando `pnpm load`.
+- El indicador "API y base de datos operativas" del menú queda oculto hasta que exista `GET /health` (HU-E2).
+- La API devuelve todos los productos: **la paginación, la búsqueda por descripción y los filtros por Categoría y SubCategoría se hacen en el Front**, con el estado en la URL (nuqs).
+- Los conteos de productos por categoría y subcategoría se calculan en el Front a partir del listado.
+- Los datos de ejemplo usan la forma real de la API (`BEB`, `BEB-AGU`, UPC de 12 dígitos).
+- Las fechas llegan como `2026-01-15T14:30:00Z` y se muestran como en el diseño (`2026-01-15 14:30 UTC`).
+
+### Stack
+
+shadcn/ui, zod (schemas como única fuente de tipos con `z.infer`, también para validar las respuestas de la API), react-hook-form con el resolver de zod, TanStack Query para las llamadas, nuqs para el estado en la URL y zustand para la sesión. Versiones compatibles con Next.js 16 y React 19.
+
+### Arquitectura (`web/src/`)
+
+| Carpeta | Contenido |
+|---|---|
+| `app/(auth)/login` | Login |
+| `app/(panel)/` | Layout con sidebar y guard de sesión; `products`, `products/new`, `products/[id]`, `products/[id]/edit`, `categories` |
+| `components/ui` | Componentes de shadcn |
+| `components/layout` | Sidebar, header, menú mobile (Sheet) |
+| `components/shared` | Reutilizables: tabla, diálogo de confirmación, encabezado de página, estado vacío, auditoría, etc. |
+| `features/<entidad>` | Componentes propios de auth, products y categories |
+| `services/` | `api-client.ts` y un service por entidad; los componentes nunca llaman a `fetch` directo |
+| `schemas/` | Schemas zod por entidad |
+| `stores/` | `session.store.ts` (zustand) |
+| `hooks/`, `lib/` | Hooks y utilidades |
+
+Todo lo que se repite (un botón con estilo propio, un modal, un badge) es un componente.
+
+### Sesión
+
+- Sin librería de autenticación: la API es la que autentica y emite el token.
+- El token se guarda en `localStorage` (como pide el enunciado) con zustand `persist`. Se lee del token el usuario, el rol y el vencimiento, sin verificar la firma (eso lo hace la API).
+- `api-client.ts` envía `Authorization: Bearer` en cada petición; ante un 401 borra la sesión y lleva a `/login` con el aviso de sesión vencida.
+- El layout del panel no deja entrar sin una sesión válida. Las acciones de crear, editar y eliminar solo se muestran al admin (el permiso real lo aplica la API).
+- Riesgo conocido de `localStorage`: un XSS podría leer el token. Se mitiga con la expiración de 1 hora y sin insertar HTML sin sanitizar.
+
+### Estados
+
+Con componentes de shadcn: `Skeleton` mientras carga, estado vacío para "sin productos" y "sin resultados", y toasts (`Sonner`) para 403, errores inesperados (con su `errorId`) y confirmaciones.
