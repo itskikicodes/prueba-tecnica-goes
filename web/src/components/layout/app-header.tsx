@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 
+import { SidebarToggle } from "@/components/layout/sidebar-toggle";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -10,7 +11,6 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 
 export interface BreadcrumbEntry {
   label: string;
@@ -32,7 +32,7 @@ export function AppHeader({ breadcrumb, mobileActions }: AppHeaderProps) {
   const current = breadcrumb.at(-1);
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b px-2 md:h-16 md:gap-2 md:px-4">
-      <SidebarTrigger className="size-11 md:size-8 [&_svg]:size-5 md:[&_svg]:size-4" />
+      <SidebarToggle />
       <Separator
         orientation="vertical"
         className="mx-1 hidden data-vertical:h-4 data-vertical:self-center md:block"

@@ -1,5 +1,9 @@
-import { AppHeader } from "@/components/layout/app-header";
+import type { Metadata } from "next";
+
+import { ProductsView } from "@/features/products/components/products-view";
+
+export const metadata: Metadata = { title: "Productos" };
 
 export default function ProductsPage() {
-  return <AppHeader breadcrumb={[{ label: "Catálogo" }, { label: "Productos" }]} />;
+  return <ProductsView />;
 }
