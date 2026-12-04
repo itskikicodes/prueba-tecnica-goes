@@ -22,3 +22,8 @@ const countFormat = new Intl.NumberFormat("en-US");
 export function formatCount(n: number): string {
   return countFormat.format(n);
 }
+
+/** `pluralize(1, "producto", "productos")` → `1 producto` */
+export function pluralize(n: number, singular: string, plural: string): string {
+  return `${formatCount(n)} ${n === 1 ? singular : plural}`;
+}

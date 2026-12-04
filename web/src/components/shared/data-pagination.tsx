@@ -6,13 +6,13 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { formatCount } from "@/lib/format";
+import { formatCount, pluralize } from "@/lib/format";
 import type { Page } from "@/lib/paginate";
 
 interface DataPaginationProps {
   page: Page<unknown>;
-  /** Plural del elemento: "productos". */
-  itemLabel: string;
+  /** Nombre del elemento en singular y plural: ["producto", "productos"]. */
+  itemLabel: readonly [singular: string, plural: string];
   onPageChange: (page: number) => void;
 }
 
@@ -34,8 +34,8 @@ export function DataPagination({
       className="flex flex-wrap items-center justify-between gap-3 text-sm"
     >
       <span className="text-muted-foreground">
-        Mostrando {formatCount(from)}–{formatCount(to)} de {formatCount(total)}{" "}
-        {itemLabel}
+        Mostrando {formatCount(from)}–{formatCount(to)} de{" "}
+        {pluralize(total, ...itemLabel)}
       </span>
       <div className="flex items-center gap-4">
         <span className="font-medium">
