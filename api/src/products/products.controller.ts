@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -27,6 +28,8 @@ import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { ParseIdPipe } from '../common/pipes/parse-id.pipe';
 import { ApiAdminOnly, ApiAuth } from '../common/swagger/api-auth.decorator';
 import { UserRole } from '../users/entities/user.entity';
+import { ListProductsQueryDto } from './dto/list-products-query.dto';
+import { PaginatedProductsResponseDto } from './dto/paginated-products-response.dto';
 import { ProductInputDto } from './dto/product-input.dto';
 import { ProductResponseDto } from './dto/product-response.dto';
 import { ProductsService } from './products.service';
@@ -47,11 +50,18 @@ export class ProductsController {
   @ApiOperation({
     summary: 'Listar productos',
     description:
-      'Todos los productos, sin paginación, ordenados por id. Admin y manager.',
+      'Paginado y ordenado por id. Filtros opcionales y combinables: búsqueda en la descripción (sin distinguir mayúsculas ni tildes), categoría, subcategoría y UPC exacto. Admin y manager.',
   })
-  @ApiOkResponse({ type: [ProductResponseDto] })
-  findAll(): Promise<ProductResponseDto[]> {
-    return this.productsService.findAll();
+  @ApiOkResponse({ type: PaginatedProductsResponseDto })
+  @ApiBadRequestResponse({
+    description:
+      'Parámetros inválidos (page o limit fuera de rango, UPC que no tiene 12 dígitos) o no permitidos.',
+    type: ErrorResponseDto,
+  })
+  findAll(
+    @Query() query: ListProductsQueryDto,
+  ): Promise<PaginatedProductsResponseDto> {
+    return this.productsService.findAll(query);
   }
 
   @Get(':id')

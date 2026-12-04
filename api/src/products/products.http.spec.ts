@@ -16,6 +16,8 @@ import { Category } from '../categories/entities/category.entity';
 import { SubCategory } from '../categories/entities/sub-category.entity';
 import { configureApp } from '../common/configure-app';
 import { User, UserRole } from '../users/entities/user.entity';
+import { ListProductsQueryDto } from './dto/list-products-query.dto';
+import { PaginatedProductsResponseDto } from './dto/paginated-products-response.dto';
 import { ProductInputDto } from './dto/product-input.dto';
 import { ProductResponseDto } from './dto/product-response.dto';
 import { Product } from './entities/product.entity';
@@ -76,7 +78,10 @@ describe('Productos y categorías (HTTP)', () => {
   let tokens: Record<UserRole, string>;
 
   const productsService = {
-    findAll: jest.fn<Promise<ProductResponseDto[]>, []>(),
+    findAll: jest.fn<
+      Promise<PaginatedProductsResponseDto>,
+      [ListProductsQueryDto]
+    >(),
     findOne: jest.fn<Promise<ProductResponseDto>, [number]>(),
     create: jest.fn<Promise<ProductResponseDto>, [ProductInputDto, string]>(),
     update: jest.fn<
@@ -143,14 +148,22 @@ describe('Productos y categorías (HTTP)', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    productsService.findAll.mockResolvedValue([PRODUCT]);
+    productsService.findAll.mockResolvedValue({
+      items: [PRODUCT],
+      total: 1,
+      page: 1,
+      limit: 10,
+      totalPages: 1,
+    });
     productsService.findOne.mockResolvedValue(PRODUCT);
     productsService.create.mockResolvedValue(PRODUCT);
     productsService.update.mockResolvedValue(PRODUCT);
     productsService.remove.mockResolvedValue(undefined);
-    categoriesService.findAll.mockResolvedValue([{ code: 'BEB' }]);
+    categoriesService.findAll.mockResolvedValue([
+      { code: 'BEB', subCategoryCount: 1, productCount: 1 },
+    ]);
     categoriesService.findSubCategories.mockResolvedValue([
-      { code: 'BEB-AGU', categoryCode: 'BEB' },
+      { code: 'BEB-AGU', categoryCode: 'BEB', productCount: 1 },
     ]);
   });
 
@@ -345,6 +358,62 @@ describe('Productos y categorías (HTTP)', () => {
         .expect(404);
       expect(response.body).toMatchObject({
         message: ['Ruta no encontrada: GET /products/1/delete'],
+      });
+    });
+  });
+
+  describe('filtros y paginación del listado', () => {
+    function list(query: string) {
+      return request(app.getHttpServer())
+        .get(`/products${query}`)
+        .set('Authorization', `Bearer ${tokens[UserRole.MANAGER]}`);
+    }
+
+    it('usa página 1 y 10 por página si no se indican', async () => {
+      await list('').expect(200);
+      expect(productsService.findAll).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, limit: 10 }),
+      );
+    });
+
+    it('pasa los filtros al servicio, con page y limit como números', async () => {
+      await list(
+        '?q=leche&category=LAC&subcategory=LAC-LEC&upc=010433218194&page=2&limit=20',
+      ).expect(200);
+      expect(productsService.findAll).toHaveBeenCalledWith(
+        expect.objectContaining({
+          q: 'leche',
+          category: 'LAC',
+          subcategory: 'LAC-LEC',
+          upc: '010433218194',
+          page: 2,
+          limit: 20,
+        }),
+      );
+    });
+
+    it.each([
+      ['?page=0', 'page debe ser mayor o igual a 1'],
+      ['?page=abc', 'page debe ser un número entero'],
+      ['?limit=0', 'limit debe ser mayor o igual a 1'],
+      ['?limit=101', 'limit debe ser menor o igual a 100'],
+      ['?limit=1.5', 'limit debe ser un número entero'],
+      ['?upc=123', 'upc debe tener exactamente 12 dígitos'],
+      ['?foo=1', 'El campo foo no está permitido'],
+    ])('rechaza %s con 400', async (query, message) => {
+      const response = await list(query).expect(400);
+      expect(response.body).toMatchObject({ message: [message] });
+      expect(productsService.findAll).not.toHaveBeenCalled();
+    });
+
+    it('responde con el formato paginado', async () => {
+      const response = await list('').expect(200);
+      expect(response.body).toEqual({
+        items: [PRODUCT],
+        total: 1,
+        page: 1,
+        limit: 10,
+        totalPages: 1,
       });
     });
   });

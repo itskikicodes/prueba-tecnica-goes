@@ -15,6 +15,7 @@ import {
 import { CategoriesService } from '../categories/categories.service';
 import { Category } from '../categories/entities/category.entity';
 import { SubCategory } from '../categories/entities/sub-category.entity';
+import { ListProductsQueryDto } from './dto/list-products-query.dto';
 import { ProductInputDto } from './dto/product-input.dto';
 import { Product } from './entities/product.entity';
 import {
@@ -58,7 +59,10 @@ async function rejection(promise: Promise<unknown>): Promise<unknown> {
 describe('ProductsService', () => {
   let service: ProductsService;
   const products = {
-    find: jest.fn<Promise<Product[]>, [FindManyOptions<Product>]>(),
+    findAndCount: jest.fn<
+      Promise<[Product[], number]>,
+      [FindManyOptions<Product>]
+    >(),
     findOne: jest.fn<Promise<Product | null>, [FindOneOptions<Product>]>(),
     save: jest.fn<Promise<Product>, [Product]>(),
     delete: jest.fn<Promise<DeleteResult>, [FindOptionsWhere<Product>]>(),
@@ -109,24 +113,84 @@ describe('ProductsService', () => {
   });
 
   describe('findAll', () => {
-    it('lista los productos con su subcategoría, ordenados por id', async () => {
-      products.find.mockResolvedValue([
-        makeProduct(),
-        makeProduct({ id: 2, subCategory: makeSubCategory('LAC-LEC', 'LAC') }),
+    function query(
+      overrides: Partial<ListProductsQueryDto> = {},
+    ): ListProductsQueryDto {
+      return Object.assign(new ListProductsQueryDto(), overrides);
+    }
+
+    it('devuelve la página pedida con su subcategoría, ordenada por id', async () => {
+      products.findAndCount.mockResolvedValue([
+        [
+          makeProduct(),
+          makeProduct({
+            id: 2,
+            subCategory: makeSubCategory('LAC-LEC', 'LAC'),
+          }),
+        ],
+        25,
       ]);
 
-      const result = await service.findAll();
+      const result = await service.findAll(query({ page: 2, limit: 10 }));
 
-      expect(products.find).toHaveBeenCalledWith({
+      expect(products.findAndCount).toHaveBeenCalledWith({
+        where: {},
         relations: { subCategory: true },
         order: { id: 'ASC' },
+        skip: 10,
+        take: 10,
       });
       expect(
-        result.map((p) => [p.id, p.categoryCode, p.subCategoryCode]),
+        result.items.map((p) => [p.id, p.categoryCode, p.subCategoryCode]),
       ).toEqual([
         [1, 'BEB', 'BEB-AGU'],
         [2, 'LAC', 'LAC-LEC'],
       ]);
+      expect(result).toMatchObject({
+        total: 25,
+        page: 2,
+        limit: 10,
+        totalPages: 3,
+      });
+    });
+
+    it('usa página 1 y 10 por página si no se indican', async () => {
+      products.findAndCount.mockResolvedValue([[], 0]);
+
+      const result = await service.findAll(query());
+
+      expect(products.findAndCount).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: 0, take: 10 }),
+      );
+      expect(result).toEqual({
+        items: [],
+        total: 0,
+        page: 1,
+        limit: 10,
+        totalPages: 0,
+      });
+    });
+
+    it('aplica los filtros de categoría, subcategoría y UPC', async () => {
+      products.findAndCount.mockResolvedValue([[], 0]);
+
+      await service.findAll(
+        query({
+          category: 'LAC',
+          subcategory: 'LAC-LEC',
+          upc: '010433218194',
+        }),
+      );
+
+      expect(products.findAndCount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            subCategory: { categoryCode: 'LAC' },
+            subCategoryCode: 'LAC-LEC',
+            upcCode: '010433218194',
+          },
+        }),
+      );
     });
   });
 
