@@ -1,7 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircleIcon } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { AlertCircleIcon, Loader2Icon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -30,13 +31,24 @@ import {
   useCategories,
   useSubCategories,
 } from "@/features/categories/hooks/use-categories";
+import {
+  forgetProduct,
+  invalidateProductLists,
+  useCreateProduct,
+  useUpdateProduct,
+} from "@/features/products/hooks/use-product-mutations";
+import { apiFieldErrors } from "@/features/products/lib/api-field-errors";
 import { auditEntries } from "@/features/products/lib/audit-entries";
+import { notifyError } from "@/lib/notify-error";
 import {
   productInputSchema,
   UPC_CODE_LENGTH,
   type Product,
   type ProductInput,
 } from "@/schemas/product.schema";
+import { ApiError } from "@/services/api-client";
+
+const UPC_TAKEN = "El código UPC ya existe.";
 
 interface ProductFormProps {
   /** Producto a editar; sin él, el formulario crea uno nuevo. */
@@ -54,7 +66,11 @@ function toFormValues(product?: Product): ProductInput {
 
 export function ProductForm({ product }: ProductFormProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const isEdit = product !== undefined;
+  const createProduct = useCreateProduct();
+  const updateProduct = useUpdateProduct(product?.id ?? 0);
+  const saving = createProduct.isPending || updateProduct.isPending;
   const cancelHref = isEdit ? `/products/${product.id}` : "/products";
 
   const form = useForm<ProductInput>({
@@ -65,14 +81,50 @@ export function ProductForm({ product }: ProductFormProps) {
   const { data: categories } = useCategories();
   const { data: subcategories } = useSubCategories(categoryCode || null);
 
-  const errorCount = Object.keys(form.formState.errors).length;
+  const { root: rootError, ...fieldErrors } = form.formState.errors;
+  const errorCount = Object.keys(fieldErrors).length;
 
-  function onSubmit() {
-    // Pendiente (F3): POST /products o PUT /products/:id.
-    toast.success("Producto guardado", {
-      description: "Todavía no se envía a la API.",
-    });
-    router.push("/products");
+  function handleSaveError(error: Error) {
+    if (ApiError.hasStatus(error, 400)) {
+      const { fields, other } = apiFieldErrors(error.messages);
+      for (const [name, message] of Object.entries(fields)) {
+        form.setError(name as keyof ProductInput, { message }, { shouldFocus: true });
+      }
+      if (other.length > 0) {
+        form.setError("root.server", { message: other.join(" ") });
+      }
+      return;
+    }
+    if (ApiError.hasStatus(error, 409)) {
+      form.setError("upcCode", { message: UPC_TAKEN }, { shouldFocus: true });
+      return;
+    }
+    if (isEdit && ApiError.isNotFound(error)) {
+      // Otro usuario lo eliminó mientras se editaba.
+      toast.warning("El producto ya no existe", {
+        description: "Otro usuario lo eliminó; no se guardaron los cambios.",
+      });
+      forgetProduct(queryClient, product.id);
+      invalidateProductLists(queryClient);
+      router.push("/products");
+      return;
+    }
+    // 403, API caída o error inesperado (con su errorId).
+    notifyError(error);
+  }
+
+  function onSubmit(input: ProductInput) {
+    const onSuccess = () => {
+      toast.success(isEdit ? "Cambios guardados" : "Producto creado", {
+        description: input.upcDescription.trim() || `UPC ${input.upcCode}`,
+      });
+      router.push("/products");
+    };
+    if (isEdit) {
+      updateProduct.mutate(input, { onSuccess, onError: handleSaveError });
+    } else {
+      createProduct.mutate(input, { onSuccess, onError: handleSaveError });
+    }
   }
 
   return (
@@ -81,14 +133,19 @@ export function ProductForm({ product }: ProductFormProps) {
       onSubmit={form.handleSubmit(onSubmit)}
       className="flex flex-col gap-4"
     >
-      {errorCount > 0 && (
+      {(errorCount > 0 || rootError) && (
         <Alert variant="destructive">
           <AlertCircleIcon />
           <AlertTitle>No se pudo guardar</AlertTitle>
           <AlertDescription>
-            {errorCount === 1
-              ? "Revisa 1 campo marcado en rojo."
-              : `Revisa los ${errorCount} campos marcados en rojo.`}
+            {rootError?.server?.message && <p>{rootError.server.message}</p>}
+            {errorCount > 0 && (
+              <p>
+                {errorCount === 1
+                  ? "Revisa 1 campo marcado en rojo."
+                  : `Revisa los ${errorCount} campos marcados en rojo.`}
+              </p>
+            )}
           </AlertDescription>
         </Alert>
       )}
@@ -268,8 +325,9 @@ export function ProductForm({ product }: ProductFormProps) {
         <Button asChild variant="outline">
           <Link href={cancelHref}>Cancelar</Link>
         </Button>
-        <Button type="submit">
-          {isEdit ? "Guardar cambios" : "Guardar producto"}
+        <Button type="submit" disabled={saving}>
+          {saving && <Loader2Icon className="animate-spin" />}
+          {saving ? "Guardando…" : isEdit ? "Guardar cambios" : "Guardar producto"}
         </Button>
       </div>
     </form>

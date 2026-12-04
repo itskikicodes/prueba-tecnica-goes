@@ -37,6 +37,8 @@ export interface ProductListParams {
   q?: string;
   category?: string | null;
   subcategory?: string | null;
+  /** UPC exacto, 12 dígitos. */
+  upc?: string;
   page?: number;
   limit?: number;
 }
