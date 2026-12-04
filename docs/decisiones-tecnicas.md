@@ -1,6 +1,13 @@
 # Decisiones técnicas
 
-Decisiones de diseño tomadas durante la implementación. El README resume las más importantes en "Supuestos y decisiones".
+Cómo está construido el proyecto y qué reglas siguió cada fase. Los cambios respecto al enunciado y su justificación están en [cambios-al-enunciado.md](cambios-al-enunciado.md).
+
+1. [Modelo de datos](#modelo-de-datos)
+2. [Carga inicial](#carga-inicial)
+3. [Autenticación y roles](#autenticación-y-roles)
+4. [Productos y categorías](#productos-y-categorías)
+5. [Documentación de la API](#documentación-de-la-api)
+6. [Frontend](#frontend)
 
 ## Modelo de datos
 
@@ -72,17 +79,7 @@ Limitación conocida: la idempotencia se decide por el UPC, así que un producto
 
 ## Autenticación y roles
 
-El enunciado define varias reglas de autenticación que contradicen buenas prácticas de seguridad. Estas son las que se cambiaron y por qué:
-
-| El enunciado pide | Se implementa | Motivo |
-|---|---|---|
-| `GET /auth/login?username=&password=` | `POST /auth/login` con `{ username, password }` en el body | Las credenciales en la URL quedan en logs, historial y proxies |
-| Indicar si el usuario no existe o si la contraseña es incorrecta | Siempre `401` con "Credenciales incorrectas" | Distinguirlos permite averiguar qué usuarios existen |
-| El Front envía el secreto en `X-Jwt-Secret` y la API firma con el que recibe | El secreto vive solo en `api/.env` (`JWT_SECRET`); el Front no lo conoce | Quien conoce el secreto puede fabricar tokens válidos, incluso de admin |
-| Token sin expiración | Expira en 1 hora (`JWT_EXPIRES_IN=1h`) | Un token robado no queda válido para siempre |
-| Token en el body al crear, editar y eliminar | Siempre en el header `Authorization: Bearer` | Una sola forma de autenticar en todos los endpoints |
-| CORS abierto a cualquier origen | Solo el origen del Front (`CORS_ORIGIN=http://localhost:3001`) | Evita que cualquier sitio llame a la API |
-| Eliminar con `GET /products/:id/delete` | `DELETE /products/:id` | Un GET no debe modificar datos |
+Login por `POST`, secreto solo en la API, token de 1 hora en el header `Authorization`, mensaje genérico y CORS cerrado: motivos en [cambios-al-enunciado.md](cambios-al-enunciado.md).
 
 Se mantiene lo demás: JWT firmado con HS256, el rol dentro del token, 401 sin token o con token inválido, 403 cuando un manager intenta crear, editar o eliminar, y el token guardado en `localStorage` en el Front.
 
@@ -92,14 +89,6 @@ Se mantiene lo demás: JWT firmado con HS256, el rol dentro del token, 401 sin t
 - Un guard de token **global** protege todas las rutas; las que no piden token se marcan con `@Public()` (el login).
 - Un guard de roles lee `@Roles(...)` en cada ruta: **los permisos se declaran por ruta, no por método HTTP**. Crear, editar y eliminar llevan `@Roles('admin')`; las consultas no llevan etiqueta y las puede usar cualquier usuario con sesión.
 - Los guards se escriben con `@nestjs/jwt`, sin Passport, para que el flujo se lea completo en pocos archivos.
-
-## Documentación de la API
-
-- Swagger con `@nestjs/swagger` (versión compatible con Nest 11 y CommonJS), disponible en `http://localhost:3000/docs`.
-- Esquema de autenticación Bearer, para probar las rutas protegidas desde la página con el botón **Authorize**.
-- Cada endpoint documenta su descripción, body, respuestas posibles (200, 400, 401, 403, 404) y si pide token.
-- El plugin de Swagger del CLI de Nest (`nest-cli.json`) genera la documentación de los DTOs a partir de sus tipos.
-- Cada endpoint nuevo se documenta en el mismo commit en que se crea.
 
 ## Productos y categorías
 
@@ -115,14 +104,9 @@ Se mantiene lo demás: JWT firmado con HS256, el rol dentro del token, 401 sin t
 | GET | `/categories` | admin, manager |
 | GET | `/categories/:categoryCode/subcategories` | admin, manager |
 
-Editar usa `PUT` (el formulario envía el producto completo). Eliminar usa `DELETE` (ver "Autenticación y roles").
+Editar usa `PUT` (el formulario envía el producto completo). Eliminar usa `DELETE`.
 
-### Cambios respecto al enunciado
-
-| El enunciado pide | Se implementa | Motivo |
-|---|---|---|
-| El formulario envía `DateAdded`, `AddedBy`, `UpdatedDate` y `ModifiedBy` y se guardan tal cual | Los pone la API: usuarios desde el token, fechas del servidor en UTC. Si el body los trae, 400. Al editar, `dateAdded` y `addedBy` no cambian | Si el cliente los envía, cualquiera puede registrar a otro usuario o fechas falsas |
-| Un error inesperado devuelve el mensaje técnico completo | `500` con "Error inesperado" y un `errorId`; el detalle completo queda en el log con ese `errorId` | Soporte encuentra el error por su `errorId` sin exponer detalles internos |
+La auditoría la pone la API y los errores inesperados devuelven un `errorId`: motivos en [cambios-al-enunciado.md](cambios-al-enunciado.md).
 
 ### Reglas
 
@@ -154,6 +138,14 @@ Un filtro global deja todas las respuestas de error con la misma forma y en espa
 ```json
 { "statusCode": 500, "error": "Internal Server Error", "message": ["Error inesperado"], "errorId": "3f2b8c1e-…" }
 ```
+
+## Documentación de la API
+
+- Swagger con `@nestjs/swagger` (versión compatible con Nest 11 y CommonJS), disponible en `http://localhost:3000/docs`.
+- Esquema de autenticación Bearer, para probar las rutas protegidas desde la página con el botón **Authorize**.
+- Cada endpoint documenta su descripción, body, respuestas posibles (200, 400, 401, 403, 404) y si pide token.
+- El plugin de Swagger del CLI de Nest (`nest-cli.json`) genera la documentación de los DTOs a partir de sus tipos.
+- Cada endpoint nuevo se documenta en el mismo commit en que se crea.
 
 ## Frontend
 
