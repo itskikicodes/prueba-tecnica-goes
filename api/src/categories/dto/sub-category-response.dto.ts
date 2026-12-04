@@ -4,4 +4,7 @@ export class SubCategoryResponseDto {
 
   /** @example "BEB" */
   categoryCode: string;
+
+  /** @example 10 */
+  productCount: number;
 }

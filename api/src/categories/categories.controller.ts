@@ -22,7 +22,8 @@ export class CategoriesController {
   @Get()
   @ApiOperation({
     summary: 'Listar categorías',
-    description: 'Ordenadas por código. Admin y manager.',
+    description:
+      'Ordenadas por código, con la cantidad de subcategorías y de productos. Admin y manager.',
   })
   @ApiOkResponse({ type: [CategoryResponseDto] })
   findAll(): Promise<CategoryResponseDto[]> {
@@ -32,7 +33,8 @@ export class CategoriesController {
   @Get(':categoryCode/subcategories')
   @ApiOperation({
     summary: 'Listar las subcategorías de una categoría',
-    description: 'Ordenadas por código. Admin y manager.',
+    description:
+      'Ordenadas por código, con la cantidad de productos. Admin y manager.',
   })
   @ApiParam({ name: 'categoryCode', example: 'BEB' })
   @ApiOkResponse({ type: [SubCategoryResponseDto] })
