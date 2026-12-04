@@ -86,7 +86,7 @@ export async function apiRequest<T>(
     acceptStatus = [],
   }: RequestOptions<T>,
 ): Promise<T> {
-  if (!API_URL) throw new Error("Falta NEXT_PUBLIC_API_URL en web/.env");
+  if (!API_URL) throw new Error("Falta NEXT_PUBLIC_API_URL en el .env de la raíz");
 
   const session = useSessionStore.getState();
   const token = auth ? session.token : null;
