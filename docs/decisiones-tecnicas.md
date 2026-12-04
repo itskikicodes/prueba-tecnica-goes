@@ -61,7 +61,7 @@ Solo se inserta lo que no existe; nunca se sobrescribe. Así, repetir la carga n
 | `admin@prueba.local` | `Admin123!` | admin |
 | `manager@prueba.local` | `Manager123!` | manager |
 
-Son los que define el enunciado. La contraseña se guarda legible porque el enunciado pide que soporte pueda consultarla desde la base.
+Son los que define el enunciado. La contraseña se guarda legible porque el enunciado pide que soporte pueda consultarla desde la base; por qué este pedido se mantiene y su mejora están en [cambios-al-enunciado.md](cambios-al-enunciado.md#4-requisitos-que-se-mantuvieron-puntos-de-mejora).
 
 Limitación conocida: la idempotencia se decide por el UPC, así que un producto borrado desde la aplicación vuelve a aparecer si se ejecuta la carga otra vez. La carga es un paso de instalación, no una sincronización.
 
@@ -249,7 +249,7 @@ Al arrancar, el contenedor `api` ejecuta las migraciones y después la aplicaci�
 | Imagen final | `dist/` + dependencias de producción; sin pnpm ni código fuente | Salida `standalone` de Next (`server.js` y solo los `node_modules` que usa) |
 | Usuario | `node` (no root) | `node` (no root) |
 
-- **Variables de la API:** el `.env` no entra en la imagen (`.dockerignore`). Compose pasa `api/.env` con `env_file` y sobrescribe `DATABASE_URL` (host `db` en vez de `localhost`), `PORT` y `CORS_ORIGIN`. En local nada cambia: tanto `@nestjs/config` como el `data-source.ts` de las migraciones (`process.loadEnvFile`) dan prioridad a las variables del proceso sobre el `.env`.
+- **Un solo `.env`, en la raíz:** lo leen docker-compose, la API (`@nestjs/config` y el `data-source.ts` de las migraciones) y el Front (`next.config.ts` lo carga, porque Next solo busca `.env` en `web/`). No entra en las imágenes (`.dockerignore`): compose lo pasa a la API con `env_file` y sobrescribe `DATABASE_URL` (host `db` en vez de `localhost`), `API_PORT` (puerto interno) y `CORS_ORIGIN`; al Front le llega `NEXT_PUBLIC_API_URL` como argumento de build. Las variables del proceso tienen prioridad sobre las del archivo.
 - **`NEXT_PUBLIC_API_URL` se incrusta al compilar** el Front, no al arrancar el contenedor. Lo usa el navegador del usuario, no el contenedor, por eso es `http://localhost:3000` y no `http://api:3000`. Llega como argumento de build desde Compose; si cambia `API_PORT`, hay que reconstruir (`--build`).
 - **`output: "standalone"` solo en Docker:** `next.config.ts` lo activa con `NEXT_OUTPUT=standalone`, que define el Dockerfile. En local se sigue usando `next start`, que con ese modo advierte que no es compatible.
 - **Dependencias con scripts de instalación:** pnpm 12 los bloquea salvo que estén en `allowBuilds` de cada `pnpm-workspace.yaml`. Ningún paquete necesita compilar nada, así que el `install` congelado funciona igual dentro de las imágenes.
