@@ -21,7 +21,11 @@ export class ApiError extends Error {
   }
 
   static isNotFound(error: unknown): boolean {
-    return error instanceof ApiError && error.status === 404;
+    return ApiError.hasStatus(error, 404);
+  }
+
+  static hasStatus(error: unknown, status: number): error is ApiError {
+    return error instanceof ApiError && error.status === status;
   }
 }
 
@@ -89,7 +93,11 @@ export async function apiRequest<T>(
     throw new ApiError(0, ["No se pudo conectar con la API."]);
   }
 
-  const data: unknown = await response.json().catch(() => undefined);
+  // 204 (DELETE) no trae body: se valida `undefined` contra el schema.
+  const data: unknown =
+    response.status === 204
+      ? undefined
+      : await response.json().catch(() => undefined);
 
   if (!response.ok) {
     if (response.status === 401 && token) session.signOut("expired");

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 /** Exactamente 12 dígitos; el cero inicial es parte del código. */
 export const UPC_CODE_LENGTH = 12;
+export const UPC_CODE_PATTERN = /^\d{12}$/;
 
 /** Fechas de la API: UTC sin milisegundos, p. ej. `2026-01-15T14:30:00Z`. */
 const utcDateSchema = z.iso.datetime();
@@ -9,7 +10,7 @@ const utcDateSchema = z.iso.datetime();
 /** Producto tal como lo devuelve la API (`ProductResponseDto`). */
 export const productSchema = z.object({
   id: z.number().int(),
-  upcCode: z.string().regex(/^\d{12}$/),
+  upcCode: z.string().regex(UPC_CODE_PATTERN),
   upcDescription: z.string().nullable(),
   categoryCode: z.string(),
   subCategoryCode: z.string(),
@@ -37,6 +38,8 @@ export interface ProductListParams {
   q?: string;
   category?: string | null;
   subcategory?: string | null;
+  /** UPC exacto, 12 dígitos. */
+  upc?: string;
   page?: number;
   limit?: number;
 }
@@ -50,7 +53,7 @@ export const productInputSchema = z.object({
     .string()
     .min(1, "El código UPC es obligatorio.")
     .regex(
-      /^\d{12}$/,
+      UPC_CODE_PATTERN,
       `El código UPC debe tener exactamente ${UPC_CODE_LENGTH} dígitos.`,
     ),
   upcDescription: z

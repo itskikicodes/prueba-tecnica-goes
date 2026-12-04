@@ -201,3 +201,11 @@ Todo lo que se repite (un botón con estilo propio, un modal, un badge) es un co
 ### Estados
 
 Con componentes de shadcn: `Skeleton` mientras carga, estado vacío para "sin productos" y "sin resultados", y toasts (`Sonner`) para 403, errores inesperados (con su `errorId`) y confirmaciones.
+
+### Crear, editar y eliminar
+
+- **UPC repetido (HU-02 #5):** cuando el UPC del formulario tiene 12 dígitos, el Front consulta `GET /products?upc=...` (con una espera breve, como la búsqueda) y, si ya existe, avisa "El código UPC ya existe" con el enlace "Ver producto existente", antes de enviar. Al editar, el propio producto no cuenta como repetido. No se descarga el catálogo completo, como sugería el enunciado: se pregunta solo por ese código.
+- El 409 de la API se sigue manejando como respaldo (otro usuario pudo registrar el UPC entre la consulta y el guardado).
+- Al guardar: toast de confirmación y vuelta al listado actualizado (HU-02 #7).
+- Al eliminar: diálogo de confirmación; al confirmar, el producto desaparece del listado (HU-02 #8).
+- Errores: los 400 de la API se muestran en el campo que corresponde; el 403 con un toast; el 404 (producto borrado mientras se editaba) con un aviso y vuelta al listado.
