@@ -22,3 +22,21 @@ export function useSubCategories(categoryCode: string | null): {
       : [],
   };
 }
+
+/**
+ * Subcategorías agrupadas por categoría, para contarlas en el listado de
+ * categorías. F1: datos de ejemplo; en F2, una llamada a
+ * `GET /categories/:categoryCode/subcategories` por categoría.
+ */
+export function useSubCategoriesByCategory(): {
+  data: ReadonlyMap<string, readonly SubCategory[]>;
+} {
+  const byCategory = new Map<string, SubCategory[]>();
+  for (const sub of SAMPLE_SUBCATEGORIES) {
+    byCategory.set(sub.categoryCode, [
+      ...(byCategory.get(sub.categoryCode) ?? []),
+      sub,
+    ]);
+  }
+  return { data: byCategory };
+}
