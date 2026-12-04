@@ -1,8 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { productKeys } from "@/features/products/query-keys";
-import { SAMPLE_PRODUCTS } from "@/features/products/sample-products";
-import type { Product, ProductListParams } from "@/schemas/product.schema";
+import type { ProductListParams } from "@/schemas/product.schema";
 import { productsService } from "@/services/products.service";
 
 /**
@@ -17,7 +16,10 @@ export function useProducts(params: ProductListParams) {
   });
 }
 
-/** F1: datos de ejemplo; en F2, `GET /products/:id`. */
-export function useProduct(id: number): { data: Product | undefined } {
-  return { data: SAMPLE_PRODUCTS.find((p) => p.id === id) };
+/** Un producto (`GET /products/:id`); 404 si no existe. */
+export function useProduct(id: number) {
+  return useQuery({
+    queryKey: productKeys.detail(id),
+    queryFn: () => productsService.getById(id),
+  });
 }

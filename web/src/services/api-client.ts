@@ -19,6 +19,10 @@ export class ApiError extends Error {
   static fromBody(body: ApiErrorBody): ApiError {
     return new ApiError(body.statusCode, body.message, body.errorId);
   }
+
+  static isNotFound(error: unknown): boolean {
+    return error instanceof ApiError && error.status === 404;
+  }
 }
 
 /** La respuesta llegó, pero no tiene la forma que espera el schema. */
