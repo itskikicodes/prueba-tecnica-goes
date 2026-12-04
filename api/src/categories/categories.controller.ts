@@ -11,9 +11,10 @@ import { ApiAuth } from '../common/swagger/api-auth.decorator';
 import { CategoriesService } from './categories.service';
 import { CategoryResponseDto } from './dto/category-response.dto';
 import { SubCategoryResponseDto } from './dto/sub-category-response.dto';
+import { SWAGGER_TAGS } from '../swagger';
 
 /** Solo lectura; cualquier usuario con sesión (admin o manager). */
-@ApiTags('Categorías')
+@ApiTags(SWAGGER_TAGS.categories)
 @ApiAuth()
 @Controller('categories')
 export class CategoriesController {

@@ -33,20 +33,22 @@ import { PaginatedProductsResponseDto } from './dto/paginated-products-response.
 import { ProductInputDto } from './dto/product-input.dto';
 import { ProductResponseDto } from './dto/product-response.dto';
 import { ProductsService } from './products.service';
+import { SWAGGER_TAGS } from '../swagger';
 
 const ID_PARAM = { name: 'id', example: 1, description: 'Id del producto.' };
 
 /**
- * Consultas: cualquier usuario con sesión. Crear, editar y eliminar: solo
+ * El listado con filtros va en su propia sección de Swagger; el resto, en
+ * "Productos". Consultas: cualquier usuario con sesión. Crear, editar y eliminar: solo
  * admin (@Roles en cada ruta).
  */
-@ApiTags('Productos')
 @ApiAuth()
 @Controller('products')
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
+  @ApiTags(SWAGGER_TAGS.search)
   @ApiOperation({
     summary: 'Listar productos',
     description:
@@ -65,6 +67,7 @@ export class ProductsController {
   }
 
   @Get(':id')
+  @ApiTags(SWAGGER_TAGS.products)
   @ApiOperation({
     summary: 'Consultar un producto',
     description: 'Admin y manager.',
@@ -84,6 +87,7 @@ export class ProductsController {
   }
 
   @Post()
+  @ApiTags(SWAGGER_TAGS.products)
   @Roles(UserRole.ADMIN)
   @ApiAdminOnly()
   @ApiOperation({
@@ -109,6 +113,7 @@ export class ProductsController {
   }
 
   @Put(':id')
+  @ApiTags(SWAGGER_TAGS.products)
   @Roles(UserRole.ADMIN)
   @ApiAdminOnly()
   @ApiOperation({
@@ -140,6 +145,7 @@ export class ProductsController {
   }
 
   @Delete(':id')
+  @ApiTags(SWAGGER_TAGS.products)
   @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiAdminOnly()
