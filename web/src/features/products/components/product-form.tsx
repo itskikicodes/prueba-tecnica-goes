@@ -37,6 +37,7 @@ import {
   useCreateProduct,
   useUpdateProduct,
 } from "@/features/products/hooks/use-product-mutations";
+import { useUpcAvailability } from "@/features/products/hooks/use-upc-availability";
 import { apiFieldErrors } from "@/features/products/lib/api-field-errors";
 import { auditEntries } from "@/features/products/lib/audit-entries";
 import { notifyError } from "@/lib/notify-error";
@@ -80,6 +81,8 @@ export function ProductForm({ product }: ProductFormProps) {
   const categoryCode = useWatch({ control: form.control, name: "categoryCode" });
   const { data: categories } = useCategories();
   const { data: subcategories } = useSubCategories(categoryCode || null);
+  const upcCode = useWatch({ control: form.control, name: "upcCode" });
+  const upcCheck = useUpcAvailability(upcCode, product?.id);
 
   const { root: rootError, ...fieldErrors } = form.formState.errors;
   const errorCount = Object.keys(fieldErrors).length;
@@ -96,7 +99,10 @@ export function ProductForm({ product }: ProductFormProps) {
       return;
     }
     if (ApiError.hasStatus(error, 409)) {
+      // Otro usuario lo registró después de la consulta: se vuelve a
+      // consultar para mostrar el enlace al producto existente.
       form.setError("upcCode", { message: UPC_TAKEN }, { shouldFocus: true });
+      void upcCheck.recheck();
       return;
     }
     if (isEdit && ApiError.isNotFound(error)) {
@@ -114,6 +120,10 @@ export function ProductForm({ product }: ProductFormProps) {
   }
 
   function onSubmit(input: ProductInput) {
+    if (upcCheck.duplicate) {
+      form.setError("upcCode", { message: UPC_TAKEN }, { shouldFocus: true });
+      return;
+    }
     const onSuccess = () => {
       toast.success(isEdit ? "Cambios guardados" : "Producto creado", {
         description: input.upcDescription.trim() || `UPC ${input.upcCode}`,
@@ -175,7 +185,7 @@ export function ProductForm({ product }: ProductFormProps) {
             control={form.control}
             name="upcCode"
             render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
+              <Field data-invalid={fieldState.invalid || Boolean(upcCheck.duplicate)}>
                 <FieldLabel htmlFor="upcCode">Código UPC *</FieldLabel>
                 <div className="relative">
                   <Input
@@ -189,7 +199,7 @@ export function ProductForm({ product }: ProductFormProps) {
                     inputMode="numeric"
                     autoComplete="off"
                     placeholder="000000000000"
-                    aria-invalid={fieldState.invalid}
+                    aria-invalid={fieldState.invalid || Boolean(upcCheck.duplicate)}
                     aria-describedby="upcCode-help"
                     className="pr-14 font-mono"
                   />
@@ -200,12 +210,23 @@ export function ProductForm({ product }: ProductFormProps) {
                     {field.value.length}/{UPC_CODE_LENGTH}
                   </span>
                 </div>
-                {fieldState.error ? (
-                  <FieldError errors={[fieldState.error]} />
+                {upcCheck.duplicate ? (
+                  <FieldError id="upcCode-help">
+                    {UPC_TAKEN}{" "}
+                    <Link
+                      href={`/products/${upcCheck.duplicate.id}`}
+                      className="font-medium underline underline-offset-4"
+                    >
+                      Ver producto existente
+                    </Link>
+                  </FieldError>
+                ) : fieldState.error ? (
+                  <FieldError id="upcCode-help" errors={[fieldState.error]} />
                 ) : (
                   <FieldDescription id="upcCode-help">
-                    Solo números, exactamente {UPC_CODE_LENGTH} dígitos. Debe ser
-                    único en el catálogo.
+                    {upcCheck.checking
+                      ? "Comprobando que el código no esté registrado…"
+                      : `Solo números, exactamente ${UPC_CODE_LENGTH} dígitos. Debe ser único en el catálogo.`}
                   </FieldDescription>
                 )}
               </Field>
