@@ -9,12 +9,15 @@ import { QueryFailedError, Repository } from 'typeorm';
 import { CategoriesService } from '../categories/categories.service';
 import { SubCategory } from '../categories/entities/sub-category.entity';
 import { nowWithoutMilliseconds } from '../common/dates';
+import { ListProductsQueryDto } from './dto/list-products-query.dto';
+import { PaginatedProductsResponseDto } from './dto/paginated-products-response.dto';
 import { ProductInputDto } from './dto/product-input.dto';
 import {
   ProductResponseDto,
   toProductResponse,
 } from './dto/product-response.dto';
 import { Product } from './entities/product.entity';
+import { buildProductFilters } from './product-filters';
 
 export const PRODUCT_NOT_FOUND = 'El producto no existe';
 export const UPC_ALREADY_EXISTS = 'El código UPC ya existe';
@@ -52,13 +55,25 @@ export class ProductsService {
     private readonly categoriesService: CategoriesService,
   ) {}
 
-  /** Todos los productos, sin paginación, ordenados por id. */
-  async findAll(): Promise<ProductResponseDto[]> {
-    const products = await this.productsRepository.find({
+  /** Una página de productos que cumplen los filtros, ordenados por id. */
+  async findAll(
+    query: ListProductsQueryDto,
+  ): Promise<PaginatedProductsResponseDto> {
+    const { page, limit } = query;
+    const [products, total] = await this.productsRepository.findAndCount({
+      where: buildProductFilters(query),
       relations: { subCategory: true },
       order: { id: 'ASC' },
+      skip: (page - 1) * limit,
+      take: limit,
     });
-    return products.map(toProductResponse);
+    return {
+      items: products.map(toProductResponse),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   async findOne(id: number): Promise<ProductResponseDto> {

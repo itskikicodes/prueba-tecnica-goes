@@ -11,9 +11,10 @@ import { ApiAuth } from '../common/swagger/api-auth.decorator';
 import { CategoriesService } from './categories.service';
 import { CategoryResponseDto } from './dto/category-response.dto';
 import { SubCategoryResponseDto } from './dto/sub-category-response.dto';
+import { SWAGGER_TAGS } from '../swagger';
 
 /** Solo lectura; cualquier usuario con sesión (admin o manager). */
-@ApiTags('Categorías')
+@ApiTags(SWAGGER_TAGS.categories)
 @ApiAuth()
 @Controller('categories')
 export class CategoriesController {
@@ -22,7 +23,8 @@ export class CategoriesController {
   @Get()
   @ApiOperation({
     summary: 'Listar categorías',
-    description: 'Ordenadas por código. Admin y manager.',
+    description:
+      'Ordenadas por código, con la cantidad de subcategorías y de productos. Admin y manager.',
   })
   @ApiOkResponse({ type: [CategoryResponseDto] })
   findAll(): Promise<CategoryResponseDto[]> {
@@ -32,7 +34,8 @@ export class CategoriesController {
   @Get(':categoryCode/subcategories')
   @ApiOperation({
     summary: 'Listar las subcategorías de una categoría',
-    description: 'Ordenadas por código. Admin y manager.',
+    description:
+      'Ordenadas por código, con la cantidad de productos. Admin y manager.',
   })
   @ApiParam({ name: 'categoryCode', example: 'BEB' })
   @ApiOkResponse({ type: [SubCategoryResponseDto] })

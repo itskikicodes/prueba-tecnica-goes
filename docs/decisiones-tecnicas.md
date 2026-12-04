@@ -132,8 +132,14 @@ Editar usa `PUT` (el formulario envía el producto completo). Eliminar usa `DELE
 - **Respuesta de un producto:** `id`, `upcCode` (12 dígitos, con ceros a la izquierda), `upcDescription`, `categoryCode`, `subCategoryCode`, `dateAdded`, `updatedDate`, `addedBy`, `modifiedBy`, `sourceId`.
 - **Fechas:** formato exacto del enunciado, `2026-01-15T14:30:00Z`, sin milisegundos.
 - **`:id`:** no numérico → 400; inexistente → 404 "El producto no existe".
-- **Listado:** todos los productos, sin paginación, ordenados por `id`.
+- **Listado paginado y con filtros en la API:** `GET /products?q=&category=&subcategory=&upc=&page=&limit=`. Responde `{ items, total, page, limit, totalPages }`, ordenado por `id`.
+  - `q`: busca en la descripción sin distinguir mayúsculas ni tildes; los comodines de `LIKE` (`%`, `_`) se buscan literales.
+  - `category` y `subcategory`: códigos exactos; se combinan con los demás filtros.
+  - `upc`: coincidencia exacta de 12 dígitos; permite saber si un código ya existe sin descargar el catálogo.
+  - `page` desde 1 (por defecto 1) y `limit` de 1 a 100 (por defecto 10). Fuera de rango o parámetros desconocidos → 400.
+  - Se filtra y pagina en la base y no en el Front: el Front solo descarga la página que muestra, y el listado sigue siendo rápido si el catálogo crece.
 - **Subcategorías de una categoría inexistente:** 404.
+- **Conteos:** `GET /categories` incluye `subCategoryCount` y `productCount`; `GET /categories/:categoryCode/subcategories` incluye `productCount`. Se calculan en la base.
 
 ### Errores
 
@@ -159,8 +165,8 @@ Ajustes respecto al diseño:
 
 - **Sin pantalla de "Carga inicial"** ni su entrada en el menú: la carga es el comando `pnpm load`.
 - El indicador "API y base de datos operativas" del menú queda oculto hasta que exista `GET /health` (HU-E2).
-- La API devuelve todos los productos: **la paginación, la búsqueda por descripción y los filtros por Categoría y SubCategoría se hacen en el Front**, con el estado en la URL (nuqs).
-- Los conteos de productos por categoría y subcategoría se calculan en el Front a partir del listado.
+- **La paginación, la búsqueda por descripción y los filtros por Categoría y SubCategoría los resuelve la API** (`GET /products` con sus parámetros). El Front guarda esos valores en la URL (nuqs) y los envía a la API; no filtra ni pagina en memoria.
+- Los conteos de productos por categoría y subcategoría vienen de la API.
 - Los datos de ejemplo usan la forma real de la API (`BEB`, `BEB-AGU`, UPC de 12 dígitos).
 - Las fechas llegan como `2026-01-15T14:30:00Z` y se muestran como en el diseño (`2026-01-15 14:30 UTC`).
 

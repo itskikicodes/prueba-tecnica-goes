@@ -11,8 +11,9 @@ import { AuthService } from './auth.service';
 import { Public } from './decorators/public.decorator';
 import { AccessTokenDto } from './dto/access-token.dto';
 import { LoginDto } from './dto/login.dto';
+import { SWAGGER_TAGS } from '../swagger';
 
-@ApiTags('Autenticación')
+@ApiTags(SWAGGER_TAGS.auth)
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
