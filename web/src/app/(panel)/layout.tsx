@@ -13,7 +13,7 @@ export default function PanelLayout({ children }: LayoutProps<"/">) {
         <QueryProvider>
           <SidebarProvider>
             <AppSidebar />
-            <SidebarInset>{children}</SidebarInset>
+            <SidebarInset className="min-w-0">{children}</SidebarInset>
           </SidebarProvider>
         </QueryProvider>
       </SessionGuard>

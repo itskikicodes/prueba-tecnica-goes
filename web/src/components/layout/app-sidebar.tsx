@@ -22,6 +22,7 @@ import {
 import { useSession } from "@/features/auth/hooks/use-session";
 import { ROLE_LABELS, userInitials } from "@/features/auth/role-labels";
 import { useCategories } from "@/features/categories/hooks/use-categories";
+import { ApiHealthIndicator } from "@/features/health/components/api-health-indicator";
 import { formatCount } from "@/lib/format";
 
 export function AppSidebar() {
@@ -111,6 +112,9 @@ export function AppSidebar() {
 
       <SidebarFooter>
         <SidebarMenu>
+          <SidebarMenuItem>
+            <ApiHealthIndicator />
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton tooltip="Cerrar sesión" onClick={handleSignOut}>
               <LogOutIcon />

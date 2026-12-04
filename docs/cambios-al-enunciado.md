@@ -14,7 +14,7 @@ Criterio general:
 | `GET /auth/login?username=&password=` | §7, §9, HU-03 #1 | `POST /auth/login` con `{ username, password }` en el body | Las credenciales en la URL quedan en logs del servidor, historial del navegador y proxies. Un login crea una sesión: es un `POST` |
 | `GET /products/:id/delete` | §9 | `DELETE /products/:id` | `GET` debe ser seguro (no modifica datos). Un navegador o un precargador de enlaces podría eliminar productos sin querer |
 | Token en el body al crear, editar y eliminar | §7, §9, HU-02 #9 | Siempre en el header `Authorization: Bearer` | Una sola forma de autenticar en todos los endpoints; un `DELETE` no lleva body; las credenciales no se mezclan con los datos |
-| `GET /products` lista todos los productos | §9, HU-02 #1 | Paginado, con búsqueda y filtros: `?q=&category=&subcategory=&upc=&page=&limit=` | El Front descarga solo la página que muestra y el listado sigue siendo rápido si el catálogo crece. Todos los productos siguen accesibles página a página |
+| `GET /products` lista todos los productos | §9, HU-02 #1 | Paginado, con búsqueda y filtros: `?q=&category=&subcategory=&upc=&page=&limit=` | El Front descarga solo la página que muestra y el listado sigue siendo rápido si el catálogo crece. Todos los productos siguen accesibles: página a página o con la opción "Todos" (`limit` hasta 1000) |
 
 ## 2. Seguridad
 

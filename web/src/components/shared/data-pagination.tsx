@@ -6,6 +6,13 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { formatCount, pluralize } from "@/lib/format";
 
 interface DataPaginationProps {
@@ -19,6 +26,9 @@ interface DataPaginationProps {
   /** Nombre del elemento en singular y plural: ["producto", "productos"]. */
   itemLabel: readonly [singular: string, plural: string];
   onPageChange: (page: number) => void;
+  /** Opciones de "Mostrar"; sin ellas no se muestra el selector. */
+  pageSizeOptions?: readonly { value: number; label: string }[];
+  onPageSizeChange?: (limit: number) => void;
 }
 
 export function DataPagination({
@@ -29,6 +39,8 @@ export function DataPagination({
   itemCount,
   itemLabel,
   onPageChange,
+  pageSizeOptions,
+  onPageSizeChange,
 }: DataPaginationProps) {
   const from = itemCount === 0 ? 0 : (page - 1) * limit + 1;
   const to = itemCount === 0 ? 0 : from + itemCount - 1;
@@ -45,10 +57,37 @@ export function DataPagination({
       aria-label="Paginación"
       className="flex flex-wrap items-center justify-between gap-3 text-sm"
     >
-      <span className="text-muted-foreground">
-        Mostrando {formatCount(from)}–{formatCount(to)} de{" "}
-        {pluralize(total, ...itemLabel)}
-      </span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="text-muted-foreground">
+          Mostrando {formatCount(from)}–{formatCount(to)} de{" "}
+          {pluralize(total, ...itemLabel)}
+        </span>
+        {pageSizeOptions && onPageSizeChange && (
+          <div className="flex items-center gap-2">
+            <span id="page-size-label" className="text-muted-foreground">
+              Mostrar
+            </span>
+            <Select
+              value={String(limit)}
+              onValueChange={(value) => onPageSizeChange(Number(value))}
+            >
+              <SelectTrigger
+                aria-labelledby="page-size-label"
+                className="w-[92px]"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper" align="start">
+                {pageSizeOptions.map((option) => (
+                  <SelectItem key={option.value} value={String(option.value)}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+      </div>
       <div className="flex items-center gap-4">
         <span className="font-medium">
           Página {formatCount(page)} de {formatCount(lastPage)}
