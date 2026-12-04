@@ -1,0 +1,12 @@
+# Solo entra lo necesario para compilar. El .env no se copia: en Docker las
+# variables llegan desde docker-compose.yml.
+node_modules
+dist
+coverage
+test
+.env
+.env.*
+*.log
+.DS_Store
+Dockerfile
+.dockerignore
