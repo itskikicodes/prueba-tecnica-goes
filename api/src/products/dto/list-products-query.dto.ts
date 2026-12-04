@@ -11,7 +11,8 @@ import {
 } from 'class-validator';
 
 export const DEFAULT_PAGE_SIZE = 10;
-export const MAX_PAGE_SIZE = 100;
+// Permite ver el catálogo completo en una sola página ("Todos" en el Front).
+export const MAX_PAGE_SIZE = 1000;
 export const MAX_PAGE = 100_000;
 
 // Filtros y paginación de GET /products. Todos son opcionales; los filtros se

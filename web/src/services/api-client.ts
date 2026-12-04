@@ -51,6 +51,11 @@ interface RequestOptions<T> {
    * la sesión.
    */
   auth?: boolean;
+  /**
+   * Códigos de error cuya respuesta es un resultado válido (p. ej. el 503 de
+   * `/health` con la base caída): se valida contra `schema` en vez de lanzar.
+   */
+  acceptStatus?: readonly number[];
 }
 
 function buildUrl(path: string, query?: Record<string, QueryValue>): string {
@@ -72,7 +77,14 @@ function buildUrl(path: string, query?: Record<string, QueryValue>): string {
  */
 export async function apiRequest<T>(
   path: string,
-  { method = "GET", query, body, schema, auth = true }: RequestOptions<T>,
+  {
+    method = "GET",
+    query,
+    body,
+    schema,
+    auth = true,
+    acceptStatus = [],
+  }: RequestOptions<T>,
 ): Promise<T> {
   if (!API_URL) throw new Error("Falta NEXT_PUBLIC_API_URL en web/.env");
 
@@ -99,7 +111,7 @@ export async function apiRequest<T>(
       ? undefined
       : await response.json().catch(() => undefined);
 
-  if (!response.ok) {
+  if (!response.ok && !acceptStatus.includes(response.status)) {
     if (response.status === 401 && token) session.signOut("expired");
     const parsed = apiErrorSchema.safeParse(data);
     throw parsed.success

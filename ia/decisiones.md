@@ -44,6 +44,7 @@ Qué propuso la IA (o pedía el enunciado), qué decidí y por qué. Solo las de
 | Librería de autenticación (Auth.js) | **Descartada** | La API ya autentica; Auth.js agregaría otra sesión en cookies |
 | Login simulado durante la fase de diseño | **Descartada por mí** | No quería credenciales en el código, ni temporales: login real desde el inicio |
 | Construir pantallas ya conectadas a la API | **Modificada** | Primero mi diseño con datos de ejemplo y después la conexión |
+| Paginación fija de 10 por página | **Modificada por mí** | Selector "Mostrar 10 / 20 / 50 / Todos"; la opción Todos muestra el catálogo completo, como pide HU-02 #1 |
 
 ## Entorno y forma de trabajar
 
@@ -52,3 +53,4 @@ Qué propuso la IA (o pedía el enunciado), qué decidí y por qué. Solo las de
 | NestJS 12 (la última versión) | **Descartada** | Sus pruebas no corren con Jest en Node 22, que pide el enunciado: NestJS 11 |
 | Configuración global de pnpm para evitar un error de instalación | **Descartada** | No protegía al evaluador: configuración versionada en el repo |
 | Prompts de más de 100 líneas | **Descartada por mí** | Las reglas pasaron a `docs/decisiones-tecnicas.md` y los prompts quedaron cortos |
+| Docker solo para la base de datos | **Modificada por mí** | HU-E2 pide usar `/health` como healthcheck en docker-compose: dockericé la API y el Front, y todo se levanta con un comando |

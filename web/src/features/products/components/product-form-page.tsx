@@ -46,8 +46,7 @@ export function EditProductPage({ id }: { id: number }) {
         <ProductForm product={product} />
       ) : isPending ? (
         <div role="status" aria-label="Cargando producto" className="flex flex-col gap-4">
-          <Skeleton className="h-56 rounded-[14px]" />
-          <Skeleton className="h-44 rounded-[14px]" />
+          <Skeleton className="h-[460px] rounded-[14px]" />
         </div>
       ) : (
         <ErrorState title="No se pudo cargar el producto" onRetry={() => refetch()} retrying={isFetching} />

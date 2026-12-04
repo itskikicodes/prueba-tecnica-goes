@@ -8,6 +8,7 @@ Cómo está construido el proyecto y qué reglas siguió cada fase. Los cambios 
 4. [Productos y categorías](#productos-y-categorías)
 5. [Documentación de la API](#documentación-de-la-api)
 6. [Frontend](#frontend)
+7. [Monitoreo de salud y Docker](#monitoreo-de-salud-y-docker)
 
 ## Modelo de datos
 
@@ -120,7 +121,7 @@ La auditoría la pone la API y los errores inesperados devuelven un `errorId`: m
   - `q`: busca en la descripción sin distinguir mayúsculas ni tildes; los comodines de `LIKE` (`%`, `_`) se buscan literales.
   - `category` y `subcategory`: códigos exactos; se combinan con los demás filtros.
   - `upc`: coincidencia exacta de 12 dígitos; permite saber si un código ya existe sin descargar el catálogo.
-  - `page` desde 1 (por defecto 1) y `limit` de 1 a 100 (por defecto 10). Fuera de rango o parámetros desconocidos → 400.
+  - `page` desde 1 (por defecto 1) y `limit` de 1 a 1000 (por defecto 10). Fuera de rango o parámetros desconocidos → 400. El máximo de 1000 permite ver el catálogo completo en una página (opción "Todos" del Front).
   - Se filtra y pagina en la base y no en el Front: el Front solo descarga la página que muestra, y el listado sigue siendo rápido si el catálogo crece.
 - **Subcategorías de una categoría inexistente:** 404.
 - **Conteos:** `GET /categories` incluye `subCategoryCount` y `productCount`; `GET /categories/:categoryCode/subcategories` incluye `productCount`. Se calculan en la base.
@@ -156,8 +157,8 @@ El diseño está en el canvas "Catálogo de Productos UPC" (https://claude.ai/ar
 Ajustes respecto al diseño:
 
 - **Sin pantalla de "Carga inicial"** ni su entrada en el menú: la carga es el comando `pnpm load`.
-- El indicador "API y base de datos operativas" del menú queda oculto hasta que exista `GET /health` (HU-E2).
-- **La paginación, la búsqueda por descripción y los filtros por Categoría y SubCategoría los resuelve la API** (`GET /products` con sus parámetros). El Front guarda esos valores en la URL (nuqs) y los envía a la API; no filtra ni pagina en memoria.
+- El indicador "API y base de datos operativas" del menú consulta `GET /health` cada 30 s: operativa, base sin conexión o API sin conexión.
+- **La paginación, la búsqueda por descripción y los filtros por Categoría y SubCategoría los resuelve la API** (`GET /products` con sus parámetros). El Front guarda esos valores en la URL (nuqs) y los envía a la API; no filtra ni pagina en memoria. El usuario elige cuántos ver por página: 10, 20, 50 o todos (`?limit=`).
 - Los conteos de productos por categoría y subcategoría vienen de la API.
 - Las fechas llegan como `2026-01-15T14:30:00Z` y se muestran como en el diseño (`2026-01-15 14:30 UTC`).
 
@@ -201,3 +202,54 @@ Con componentes de shadcn: `Skeleton` mientras carga, estado vacío para "sin pr
 - Al guardar: toast de confirmación y vuelta al listado actualizado (HU-02 #7).
 - Al eliminar: diálogo de confirmación; al confirmar, el producto desaparece del listado (HU-02 #8).
 - Errores: los 400 de la API se muestran en el campo que corresponde; el 403 con un toast; el 404 (producto borrado mientras se editaba) con un aviso y vuelta al listado.
+
+## Monitoreo de salud y Docker
+
+### `GET /health` (HU-E2)
+
+Pública (sin token). Ejecuta `SELECT 1` con un límite de 2 s.
+
+| Situación | Código | Body |
+|---|---|---|
+| La base responde | 200 | `{ "status": "ok", "api": "ok", "database": "ok", "timestamp": "2026-12-03T20:15:00Z" }` |
+| La base falla o no responde en 2 s | 503 | `{ "status": "error", "api": "ok", "database": "error", "timestamp": "..." }` |
+
+- El body tiene los mismos campos con 200 y con 503; el código HTTP es lo que mira el healthcheck.
+- `api` siempre es `ok`: si la API no respondiera, no habría respuesta.
+- La API no se cae si la base se detiene: `/health` pasa a 503 y vuelve a 200 cuando la base regresa (el pool de TypeORM reconecta solo).
+
+### Cadena de healthchecks (`docker-compose.yml`)
+
+| Servicio | Healthcheck | Arranca cuando |
+|---|---|---|
+| `db` | `pg_isready` | — |
+| `api` | `GET /health` con `fetch` de Node (la imagen slim no trae `curl` ni `wget`) | `db` está healthy |
+| `web` | `GET /login` con `fetch` de Node | `api` está healthy |
+
+Al arrancar, el contenedor `api` ejecuta las migraciones y después la aplicación compilada. Si una migración falla, la API no arranca.
+
+### Dos formas de uso
+
+| Flujo | Comando | Qué levanta |
+|---|---|---|
+| Todo en Docker | `docker compose up -d --build` | `db`, `api` (3000) y `web` (3001) |
+| Desarrollo local | `docker compose up -d db` | Solo la base; API y Front con `pnpm` |
+
+- Los dos flujos usan los mismos puertos (5432, 3000, 3001), así que no pueden correr a la vez: antes de levantar todo en Docker hay que detener la API y el Front locales, y viceversa (`docker compose stop api web`).
+- Los puertos publicados se cambian con `POSTGRES_PORT`, `API_PORT` y `WEB_PORT` en el `.env` de la raíz. Compose ajusta con ellos `CORS_ORIGIN` de la API y la URL de la API que se compila en el Front.
+- Adminer sigue siendo opcional: `docker compose up -d adminer` (levanta también `db`). `docker compose --profile tools up -d` levanta además `api` y `web`.
+- Carga inicial dentro de Docker: `docker compose exec api node dist/load/load.js`. El CSV se monta en el contenedor desde `./data` (solo lectura). La carga es idempotente, igual que con `pnpm load`.
+
+### Imágenes
+
+| | API (`api/Dockerfile`) | Front (`web/Dockerfile`) |
+|---|---|---|
+| Base | `node:22-slim` | `node:22-slim` |
+| pnpm | Corepack, con la versión de `packageManager`; `pnpm install --frozen-lockfile` | Igual |
+| Imagen final | `dist/` + dependencias de producción; sin pnpm ni código fuente | Salida `standalone` de Next (`server.js` y solo los `node_modules` que usa) |
+| Usuario | `node` (no root) | `node` (no root) |
+
+- **Variables de la API:** el `.env` no entra en la imagen (`.dockerignore`). Compose pasa `api/.env` con `env_file` y sobrescribe `DATABASE_URL` (host `db` en vez de `localhost`), `PORT` y `CORS_ORIGIN`. En local nada cambia: tanto `@nestjs/config` como el `data-source.ts` de las migraciones (`process.loadEnvFile`) dan prioridad a las variables del proceso sobre el `.env`.
+- **`NEXT_PUBLIC_API_URL` se incrusta al compilar** el Front, no al arrancar el contenedor. Lo usa el navegador del usuario, no el contenedor, por eso es `http://localhost:3000` y no `http://api:3000`. Llega como argumento de build desde Compose; si cambia `API_PORT`, hay que reconstruir (`--build`).
+- **`output: "standalone"` solo en Docker:** `next.config.ts` lo activa con `NEXT_OUTPUT=standalone`, que define el Dockerfile. En local se sigue usando `next start`, que con ese modo advierte que no es compatible.
+- **Dependencias con scripts de instalación:** pnpm 12 los bloquea salvo que estén en `allowBuilds` de cada `pnpm-workspace.yaml`. Ningún paquete necesita compilar nada, así que el `install` congelado funciona igual dentro de las imágenes.

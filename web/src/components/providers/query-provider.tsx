@@ -10,6 +10,15 @@ import { useState, type ReactNode } from "react";
 import { notifyError } from "@/lib/notify-error";
 import { ApiError, ApiResponseFormatError } from "@/services/api-client";
 
+declare module "@tanstack/react-query" {
+  interface Register {
+    queryMeta: {
+      /** `true` si la pantalla comunica el error y no corresponde el toast. */
+      silentError?: boolean;
+    };
+  }
+}
+
 /**
  * Un 4xx o una respuesta con formato inválido no se arreglan reintentando; un
  * error de red o un 5xx, quizás.
@@ -26,7 +35,11 @@ export function QueryProvider({ children }: { children: ReactNode }) {
   const [client] = useState(
     () =>
       new QueryClient({
-        queryCache: new QueryCache({ onError: notifyError }),
+        queryCache: new QueryCache({
+          onError: (error, query) => {
+            if (!query.meta?.silentError) notifyError(error);
+          },
+        }),
         defaultOptions: {
           queries: {
             staleTime: 30_000,

@@ -10,47 +10,57 @@ Aplicación full-stack para administrar un catálogo de productos identificados 
 
 ## Requisitos
 
-- **Node.js 22** (`.nvmrc`)
-- **pnpm 12**: con Corepack (`corepack enable`) se usa la versión fijada en cada `package.json`
-- **Docker** con Compose v2
-
-## Levantar el proyecto
+| Para | Necesitas |
+|---|---|
+| Levantar todo con Docker | **Docker** con Compose v2 |
+| Desarrollo local | Docker (solo para la base), **Node.js 22** (`.nvmrc`) y **pnpm 12** (`corepack enable` usa la versión fijada en cada `package.json`) |
 
 Los archivos `.env` ya vienen en el repositorio; no hay que configurar nada.
 
-**1. Base de datos**
+## Levantar el proyecto
+
+### Opción A · Todo con Docker
 
 ```bash
-docker compose up -d
-docker compose ps          # el servicio db debe aparecer como (healthy)
+docker compose up -d --build                      # base → API (aplica migraciones) → Front
+docker compose exec api node dist/load/load.js    # carga inicial del CSV
 ```
 
-**2. API**
+| Servicio | URL |
+|---|---|
+| Front | http://localhost:3001 |
+| API | http://localhost:3000 |
+| Swagger | http://localhost:3000/docs |
+| Estado | http://localhost:3000/health |
+
+Cada servicio espera a que el anterior esté sano: la API arranca cuando la base responde, y el Front cuando `GET /health` de la API responde. Para detener todo: `docker compose down` (con `-v` también borra los datos).
+
+### Opción B · Desarrollo local
 
 ```bash
+docker compose up -d db          # solo la base de datos
+
 cd api
 pnpm install
-pnpm migration:run         # crea las tablas
-pnpm load                  # carga inicial desde data/productos.csv
-pnpm start:dev             # http://localhost:3000
-```
+pnpm migration:run               # crea las tablas
+pnpm load                        # carga inicial del CSV
+pnpm start:dev                   # http://localhost:3000
 
-**3. Front** (en otra terminal)
-
-```bash
-cd web
+cd web                           # en otra terminal
 pnpm install
-pnpm dev                   # http://localhost:3001
+pnpm dev                         # http://localhost:3001
 ```
 
-Documentación de la API (Swagger): **http://localhost:3000/docs**
+Las dos opciones usan los puertos 3000 y 3001: no se pueden correr al mismo tiempo.
+
+Opcional: `docker compose up -d adminer` abre un cliente web de la base en http://localhost:8080.
 
 ## Carga inicial
 
-```bash
-cd api
-pnpm load
-```
+| Opción | Comando |
+|---|---|
+| Docker | `docker compose exec api node dist/load/load.js` |
+| Local | `cd api && pnpm load` |
 
 Lee `data/productos.csv` y crea categorías, subcategorías, productos y los dos usuarios de prueba. Al terminar muestra un resumen.
 
@@ -59,7 +69,7 @@ Lee `data/productos.csv` y crea categorías, subcategorías, productos y los dos
 
 Resultado con el CSV entregado: **111 productos + 9 filas en revisión = 120 filas**.
 
-Para empezar de cero: `pnpm migration:revert` (dos veces), `pnpm migration:run` y `pnpm load`.
+Para empezar de cero en local: `pnpm migration:revert` (dos veces), `pnpm migration:run` y `pnpm load`. En Docker: `docker compose down -v` y volver a levantar.
 
 ## Credenciales de prueba
 
@@ -85,6 +95,7 @@ curl "http://localhost:3000/products?q=leche&page=1" \
 | Archivo | Variable | Uso |
 |---|---|---|
 | `.env` | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Base de datos de Docker |
+| | `API_PORT`, `WEB_PORT` | Puertos de la API y el Front cuando corren en Docker |
 | `api/.env` | `PORT` | Puerto de la API |
 | | `DATABASE_URL` | Conexión a PostgreSQL |
 | | `JWT_SECRET`, `JWT_EXPIRES_IN` | Firma y duración del token (1 hora) |
@@ -98,6 +109,7 @@ Los `.env` se versionan porque lo pide la prueba. En producción, los secretos v
 | Método | Ruta | Rol |
 |---|---|---|
 | POST | `/auth/login` | Público |
+| GET | `/health` | Público |
 | GET | `/products?q=&category=&subcategory=&upc=&page=&limit=` | admin, manager |
 | GET | `/products/:id` | admin, manager |
 | POST | `/products` | admin |
@@ -112,7 +124,7 @@ Sin token o con un token inválido: `401`. Un manager que intenta crear, editar 
 
 ```bash
 cd api
-pnpm test          # 231 pruebas unitarias y HTTP
+pnpm test          # 236 pruebas unitarias y HTTP
 pnpm test:e2e
 ```
 
@@ -121,7 +133,7 @@ Cubren los campos obligatorios, el UPC único, el login y los permisos por rol, 
 ## Estructura
 
 ```
-api/      NestJS: auth, products, categories, users, load (carga), database (migraciones)
+api/      NestJS: auth, products, categories, users, load (carga), health, database (migraciones)
 web/      Next.js: app (rutas), components, features, services, schemas, stores
 data/     productos.csv
 docs/     decisiones técnicas y cambios al enunciado
@@ -130,7 +142,12 @@ ia/       uso de inteligencia artificial
 
 ## Supuestos y decisiones
 
-Algunos requisitos del enunciado contradicen las buenas prácticas que el mismo enunciado pide. Se cambiaron, y cada cambio se justifica en [`docs/cambios-al-enunciado.md`](docs/cambios-al-enunciado.md).
+Todas las decisiones respecto al enunciado, con dónde lo pide y por qué, están en **[`docs/cambios-al-enunciado.md`](docs/cambios-al-enunciado.md)**, divididas en dos grupos:
+
+- **[Cambios realizados](docs/cambios-al-enunciado.md#1-contrato-de-los-endpoints-rest):** requisitos que contradicen las buenas prácticas que el mismo enunciado pide (REST, seguridad y datos), y se cambiaron.
+- **[Requisitos que se pueden mejorar](docs/cambios-al-enunciado.md#4-requisitos-que-se-mantuvieron-puntos-de-mejora):** se cumplieron tal cual porque son necesidades del negocio, con su punto de mejora documentado.
+
+**Cambios realizados:**
 
 | Tipo | Qué cambió |
 |---|---|
@@ -138,7 +155,7 @@ Algunos requisitos del enunciado contradicen las buenas prácticas que el mismo 
 | **Seguridad** | Secreto del JWT solo en la API · token de 1 hora · "Credenciales incorrectas" sin revelar qué falló · CORS solo para el Front · errores inesperados con `errorId` · auditoría asignada por la API |
 | **Datos** | Las filas inválidas del CSV se guardan en `load_rejections` · el UPC repetido se detecta con `GET /products?upc=...` |
 
-**Se mantuvieron tal cual**, por ser necesidades del negocio, con su punto de mejora documentado: contraseñas legibles desde la base, token en `localStorage` y UPC guardado como número (se devuelve siempre con 12 dígitos).
+**Requisitos que se pueden mejorar:** contraseñas legibles desde la base (mejora: hash), token en `localStorage` (mejora: cookie `httpOnly`) y UPC guardado como número (mejora: texto; hoy se devuelve siempre con 12 dígitos).
 
 **Otras decisiones:** se usa NestJS 11 porque NestJS 12 se distribuye como ESM y Jest no puede cargarlo en Node 22, la versión pedida. El diseño técnico completo está en [`docs/decisiones-tecnicas.md`](docs/decisiones-tecnicas.md).
 
@@ -147,5 +164,5 @@ Algunos requisitos del enunciado contradicen las buenas prácticas que el mismo 
 | Extra | Estado |
 |---|---|
 | HU-E1 · Pruebas automatizadas | ✅ `pnpm test` en `api/` |
-| HU-E2 · Monitoreo de salud | Pendiente |
+| HU-E2 · Monitoreo de salud | ✅ `GET /health`, healthchecks en docker-compose e indicador en el menú del Front |
 | HU-E3 · Selección dependiente Categoría → SubCategoría | ✅ En el formulario de producto |

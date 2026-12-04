@@ -19,7 +19,7 @@ import { ProductsTable } from "@/features/products/components/products-table";
 import { ReadOnlyNotice } from "@/features/products/components/read-only-notice";
 import {
   PRODUCT_LABEL,
-  PRODUCTS_PAGE_SIZE,
+  PRODUCTS_PAGE_SIZE_OPTIONS,
 } from "@/features/products/constants";
 import { useProductFilters } from "@/features/products/hooks/use-product-filters";
 import { useProducts } from "@/features/products/hooks/use-products";
@@ -32,11 +32,13 @@ export function ProductsView() {
   const {
     filters,
     page,
+    limit,
     hasFilters,
     setSearch,
     setCategory,
     setSubcategory,
     setPage,
+    setLimit,
     clearFilters,
   } = useProductFilters();
 
@@ -48,7 +50,7 @@ export function ProductsView() {
       category: filters.category,
       subcategory: filters.subcategory,
       page,
-      limit: PRODUCTS_PAGE_SIZE,
+      limit,
     });
 
   // Una página que ya no existe (p. ej. tras filtrar) se lleva a la última.
@@ -104,6 +106,8 @@ export function ProductsView() {
           itemCount={data.items.length}
           itemLabel={PRODUCT_LABEL}
           onPageChange={setPage}
+          pageSizeOptions={PRODUCTS_PAGE_SIZE_OPTIONS}
+          onPageSizeChange={setLimit}
         />
       </>
     );
