@@ -4,9 +4,10 @@ import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { AppController } from '../app.controller';
-import { AppService } from '../app.service';
+import { DataSource } from 'typeorm';
 import { configureApp } from '../common/configure-app';
+import { HealthController } from '../health/health.controller';
+import { HealthService } from '../health/health.service';
 import { User, UserRole } from '../users/entities/user.entity';
 import { AuthModule } from './auth.module';
 import { makeUser, TEST_JWT_SECRET } from './testing/auth-test-utils';
@@ -51,8 +52,11 @@ describe('Autenticación (HTTP)', () => {
         }),
         AuthModule,
       ],
-      controllers: [AppController],
-      providers: [AppService],
+      controllers: [HealthController],
+      providers: [
+        HealthService,
+        { provide: DataSource, useValue: { query: () => Promise.resolve([]) } },
+      ],
     })
       .overrideProvider(getRepositoryToken(User))
       .useValue({
@@ -175,9 +179,9 @@ describe('Autenticación (HTTP)', () => {
     });
   });
 
-  describe('GET / (pública)', () => {
+  describe('GET /health (pública)', () => {
     it('responde sin token', async () => {
-      await request(app.getHttpServer()).get('/').expect(200);
+      await request(app.getHttpServer()).get('/health').expect(200);
     });
   });
 });

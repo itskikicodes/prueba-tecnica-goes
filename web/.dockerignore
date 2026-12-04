@@ -1,0 +1,13 @@
+# El .env no se copia: NEXT_PUBLIC_API_URL llega como argumento de build
+# (ver docker-compose.yml).
+node_modules
+.next
+out
+.env
+.env.*
+*.tsbuildinfo
+next-env.d.ts
+*.log
+.DS_Store
+Dockerfile
+.dockerignore
