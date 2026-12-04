@@ -68,9 +68,9 @@ export function ProductForm({ product }: ProductFormProps) {
   const errorCount = Object.keys(form.formState.errors).length;
 
   function onSubmit() {
-    // F1: datos de ejemplo. En F2 se envía con POST/PUT /products.
+    // Pendiente (F3): POST /products o PUT /products/:id.
     toast.success("Producto guardado", {
-      description: "Con datos de ejemplo: se guardará al conectar la API.",
+      description: "Todavía no se envía a la API.",
     });
     router.push("/products");
   }
@@ -185,7 +185,7 @@ export function ProductForm({ product }: ProductFormProps) {
                     <SelectValue placeholder="Selecciona una categoría" />
                   </SelectTrigger>
                   <SelectContent position="popper">
-                    {categories.map((c) => (
+                    {categories?.map((c) => (
                       <SelectItem key={c.code} value={c.code}>
                         {c.code}
                       </SelectItem>
@@ -226,7 +226,7 @@ export function ProductForm({ product }: ProductFormProps) {
                     />
                   </SelectTrigger>
                   <SelectContent position="popper">
-                    {subcategories.map((s) => (
+                    {subcategories?.map((s) => (
                       <SelectItem key={s.code} value={s.code}>
                         {s.code}
                       </SelectItem>

@@ -1,15 +1,25 @@
-import { SAMPLE_PRODUCTS } from "@/features/products/sample-products";
-import type { Product } from "@/schemas/product.schema";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+
+import { productKeys } from "@/features/products/query-keys";
+import type { ProductListParams } from "@/schemas/product.schema";
+import { productsService } from "@/services/products.service";
 
 /**
- * Listado completo de productos. La búsqueda, los filtros y la paginación se
- * hacen en el Front. F1: datos de ejemplo; en F2, `GET /products`.
+ * Una página del listado (`GET /products`); la API filtra y pagina. Mientras
+ * llega la página nueva se sigue mostrando la anterior.
  */
-export function useProducts(): { data: readonly Product[] } {
-  return { data: SAMPLE_PRODUCTS };
+export function useProducts(params: ProductListParams) {
+  return useQuery({
+    queryKey: productKeys.list(params),
+    queryFn: () => productsService.list(params),
+    placeholderData: keepPreviousData,
+  });
 }
 
-/** F1: datos de ejemplo; en F2, `GET /products/:id`. */
-export function useProduct(id: number): { data: Product | undefined } {
-  return { data: SAMPLE_PRODUCTS.find((p) => p.id === id) };
+/** Un producto (`GET /products/:id`); 404 si no existe. */
+export function useProduct(id: number) {
+  return useQuery({
+    queryKey: productKeys.detail(id),
+    queryFn: () => productsService.getById(id),
+  });
 }

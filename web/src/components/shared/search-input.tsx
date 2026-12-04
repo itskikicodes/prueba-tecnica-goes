@@ -9,6 +9,7 @@ interface SearchInputProps {
   placeholder: string;
   /** Nombre accesible del campo. */
   label: string;
+  maxLength?: number;
   className?: string;
 }
 
@@ -17,6 +18,7 @@ export function SearchInput({
   onChange,
   placeholder,
   label,
+  maxLength,
   className,
 }: SearchInputProps) {
   return (
@@ -31,6 +33,7 @@ export function SearchInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={label}
+        maxLength={maxLength}
         className="h-11 pl-9 text-[15px] md:h-9 md:text-sm"
       />
     </div>

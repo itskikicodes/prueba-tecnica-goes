@@ -8,6 +8,7 @@ import { useState } from "react";
 import { AppHeader } from "@/components/layout/app-header";
 import { CodeBadge } from "@/components/shared/code-badge";
 import { DetailList } from "@/components/shared/detail-list";
+import { ErrorState } from "@/components/shared/error-state";
 import { PageContent } from "@/components/shared/page-content";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
@@ -15,16 +16,33 @@ import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/hooks/use-session";
 import { DeleteProductDialog } from "@/features/products/components/delete-product-dialog";
 import { ProductDescription } from "@/features/products/components/product-description";
+import { ProductDetailSkeleton } from "@/features/products/components/product-detail-skeleton";
 import { NO_DESCRIPTION } from "@/features/products/constants";
 import { useProduct } from "@/features/products/hooks/use-products";
 import { auditEntries } from "@/features/products/lib/audit-entries";
+import { ApiError } from "@/services/api-client";
 
 export function ProductDetailView({ id }: { id: number }) {
   const router = useRouter();
   const { isAdmin } = useSession();
-  const { data: product } = useProduct(id);
+  const { data: product, error, isPending, isFetching, refetch } = useProduct(id);
   const [deleting, setDeleting] = useState(false);
-  if (!product) notFound();
+
+  if (ApiError.isNotFound(error)) notFound();
+  if (!product) {
+    return (
+      <>
+        <AppHeader breadcrumb={[{ label: "Productos", href: "/products" }, { label: "Detalle" }]} />
+        <PageContent className="max-w-[1120px]">
+          {isPending ? (
+            <ProductDetailSkeleton />
+          ) : (
+            <ErrorState title="No se pudo cargar el producto" onRetry={() => refetch()} retrying={isFetching} />
+          )}
+        </PageContent>
+      </>
+    );
+  }
 
   const title = product.upcDescription ?? NO_DESCRIPTION;
   const description = <ProductDescription product={product} />;

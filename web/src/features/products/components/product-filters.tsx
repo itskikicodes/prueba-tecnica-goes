@@ -3,7 +3,7 @@
 import { FilterSelect } from "@/components/shared/filter-select";
 import { SearchInput } from "@/components/shared/search-input";
 import { useCategories, useSubCategories } from "@/features/categories/hooks/use-categories";
-import type { ProductFilters as Filters } from "@/features/products/lib/filter-products";
+import type { ProductFilters as Filters } from "@/features/products/hooks/use-product-filters";
 
 interface ProductFiltersProps {
   filters: Filters;
@@ -28,13 +28,14 @@ export function ProductFilters({
         onChange={onSearchChange}
         placeholder="Buscar por descripción…"
         label="Buscar productos por descripción"
+        maxLength={100}
         className="md:w-[360px] md:min-w-[220px]"
       />
       <div className="flex gap-2">
         <FilterSelect
           value={filters.category}
           onChange={onCategoryChange}
-          options={categories.map((c) => c.code)}
+          options={categories?.map((c) => c.code) ?? []}
           allLabel="Todas las categorías"
           label="Filtrar por categoría"
           className="flex-1 md:w-[180px] md:flex-none"
@@ -42,7 +43,7 @@ export function ProductFilters({
         <FilterSelect
           value={filters.subcategory}
           onChange={onSubcategoryChange}
-          options={subcategories.map((s) => s.code)}
+          options={subcategories?.map((s) => s.code) ?? []}
           allLabel="Todas las subcategorías"
           label="Filtrar por subcategoría"
           disabled={!filters.category}

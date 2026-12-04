@@ -21,7 +21,25 @@ export const productSchema = z.object({
   sourceId: z.number().int().nullable(),
 });
 
-export const productListSchema = z.array(productSchema);
+/** Respuesta de `GET /products`: una página del listado filtrado. */
+export const paginatedProductsSchema = z.object({
+  items: z.array(productSchema),
+  /** Total de productos que cumplen los filtros. */
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  limit: z.number().int().positive(),
+  /** 0 si no hay resultados. */
+  totalPages: z.number().int().nonnegative(),
+});
+
+/** Parámetros de `GET /products`; los vacíos no se envían. */
+export interface ProductListParams {
+  q?: string;
+  category?: string | null;
+  subcategory?: string | null;
+  page?: number;
+  limit?: number;
+}
 
 /**
  * Body de crear (POST) y editar (PUT). Las fechas y los usuarios de auditoría
@@ -43,4 +61,5 @@ export const productInputSchema = z.object({
 });
 
 export type Product = z.infer<typeof productSchema>;
+export type PaginatedProducts = z.infer<typeof paginatedProductsSchema>;
 export type ProductInput = z.infer<typeof productInputSchema>;

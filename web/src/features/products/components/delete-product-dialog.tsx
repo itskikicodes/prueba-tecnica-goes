@@ -21,9 +21,9 @@ export function DeleteProductDialog({
   onDeleted,
 }: DeleteProductDialogProps) {
   function handleConfirm() {
-    // F1: datos de ejemplo. En F2 se llama a DELETE /products/:id.
+    // Pendiente (F3): DELETE /products/:id.
     toast.success("Producto eliminado", {
-      description: "Con datos de ejemplo: se eliminará al conectar la API.",
+      description: "Todavía no se envía a la API.",
     });
     onDeleted?.();
   }

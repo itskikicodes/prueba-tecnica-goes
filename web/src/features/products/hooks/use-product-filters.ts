@@ -5,7 +5,8 @@ import {
   useQueryStates,
 } from "nuqs";
 
-import type { ProductFilters } from "@/features/products/lib/filter-products";
+/** Máximo que acepta la API para `page`. */
+const MAX_PAGE = 100_000;
 
 const params = {
   q: parseAsString.withDefault(""),
@@ -14,20 +15,29 @@ const params = {
   page: parseAsInteger.withDefault(1),
 };
 
+export interface ProductFilters {
+  /** Texto a buscar en la descripción. */
+  q: string;
+  category: string | null;
+  subcategory: string | null;
+}
+
 /**
- * Estado del listado en la URL: `?q=&category=&subcategory=&page=`.
- * Cambiar un filtro vuelve a la primera página; cambiar la categoría limpia la
- * subcategoría.
+ * Estado del listado en la URL: `?q=&category=&subcategory=&page=`. Se envía
+ * tal cual a la API. Cambiar un filtro vuelve a la primera página; cambiar la
+ * categoría limpia la subcategoría.
  */
 export function useProductFilters() {
   const [{ q, category, subcategory, page }, setParams] =
     useQueryStates(params);
 
   const filters: ProductFilters = { q, category, subcategory };
+  // Una página inválida en la URL (0, negativa, enorme) daría 400 en la API.
+  const safePage = page >= 1 && page <= MAX_PAGE ? page : 1;
 
   return {
     filters,
-    page,
+    page: safePage,
     hasFilters: Boolean(q || category || subcategory),
     setSearch: (value: string) =>
       setParams(

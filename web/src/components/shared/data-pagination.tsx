@@ -7,25 +7,37 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { formatCount, pluralize } from "@/lib/format";
-import type { Page } from "@/lib/paginate";
 
 interface DataPaginationProps {
-  page: Page<unknown>;
+  /** Página actual, desde 1. */
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  /** Elementos en la página actual. */
+  itemCount: number;
   /** Nombre del elemento en singular y plural: ["producto", "productos"]. */
   itemLabel: readonly [singular: string, plural: string];
   onPageChange: (page: number) => void;
 }
 
 export function DataPagination({
-  page: { page, pageCount, from, to, total },
+  page,
+  limit,
+  total,
+  totalPages,
+  itemCount,
   itemLabel,
   onPageChange,
 }: DataPaginationProps) {
+  const from = itemCount === 0 ? 0 : (page - 1) * limit + 1;
+  const to = itemCount === 0 ? 0 : from + itemCount - 1;
+  const lastPage = Math.max(1, totalPages);
   const buttons = [
     { label: "Primera página", icon: ChevronsLeftIcon, to: 1, disabled: page <= 1 },
     { label: "Página anterior", icon: ChevronLeftIcon, to: page - 1, disabled: page <= 1 },
-    { label: "Página siguiente", icon: ChevronRightIcon, to: page + 1, disabled: page >= pageCount },
-    { label: "Última página", icon: ChevronsRightIcon, to: pageCount, disabled: page >= pageCount },
+    { label: "Página siguiente", icon: ChevronRightIcon, to: page + 1, disabled: page >= lastPage },
+    { label: "Última página", icon: ChevronsRightIcon, to: lastPage, disabled: page >= lastPage },
   ];
 
   return (
@@ -39,7 +51,7 @@ export function DataPagination({
       </span>
       <div className="flex items-center gap-4">
         <span className="font-medium">
-          Página {formatCount(page)} de {formatCount(pageCount)}
+          Página {formatCount(page)} de {formatCount(lastPage)}
         </span>
         <div className="flex gap-2">
           {buttons.map(({ label, icon: Icon, to: target, disabled }) => (

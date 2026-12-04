@@ -1,15 +1,10 @@
 import { formatCount, pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-export interface CategorySummary {
-  code: string;
-  subCategoryCount: number;
-  productCount: number;
-}
+import type { Category } from "@/schemas/category.schema";
 
 interface CategoryListProps {
-  categories: CategorySummary[];
-  selected: string | undefined;
+  categories: readonly Category[];
+  selected: string;
   onSelect: (code: string) => void;
 }
 

@@ -4,13 +4,18 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { decodeJwt } from "@/lib/jwt";
 import type { JwtPayload } from "@/schemas/auth.schema";
 
+/** Por qué terminó la sesión: `expired` muestra el aviso en el login. */
+export type SessionEndReason = "expired" | null;
+
 interface SessionState {
   token: string | null;
   /** Payload del token, leído sin verificar la firma. */
   user: JwtPayload | null;
+  /** Motivo del último cierre de sesión; no se persiste. */
+  endReason: SessionEndReason;
   /** Guarda el token. Devuelve `false` si no se puede leer. */
   signIn: (token: string) => boolean;
-  signOut: () => void;
+  signOut: (reason?: SessionEndReason) => void;
 }
 
 /**
@@ -22,12 +27,18 @@ export const useSessionStore = create<SessionState>()(
     (set) => ({
       token: null,
       user: null,
+      endReason: null,
       signIn: (token) => {
         const user = decodeJwt(token);
-        set(user ? { token, user } : { token: null, user: null });
+        set(
+          user
+            ? { token, user, endReason: null }
+            : { token: null, user: null, endReason: null },
+        );
         return user !== null;
       },
-      signOut: () => set({ token: null, user: null }),
+      signOut: (reason = null) =>
+        set({ token: null, user: null, endReason: reason }),
     }),
     {
       name: "upc-session",

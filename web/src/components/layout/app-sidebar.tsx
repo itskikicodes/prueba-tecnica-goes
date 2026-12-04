@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useSession } from "@/features/auth/hooks/use-session";
 import { ROLE_LABELS, userInitials } from "@/features/auth/role-labels";
-import { useProducts } from "@/features/products/hooks/use-products";
+import { useCategories } from "@/features/categories/hooks/use-categories";
 import { formatCount } from "@/lib/format";
 
 export function AppSidebar() {
@@ -29,7 +29,10 @@ export function AppSidebar() {
   const router = useRouter();
   const { user, signOut } = useSession();
   const { isMobile, setOpenMobile } = useSidebar();
-  const { data: products } = useProducts();
+  const { data: categories } = useCategories();
+  // Cada producto pertenece a una subcategoría: la suma de las categorías es
+  // el total del catálogo, sin pedir el listado.
+  const totalProducts = categories?.reduce((sum, c) => sum + c.productCount, 0);
 
   const closeOnMobile = () => setOpenMobile(false);
   const nav = [
@@ -37,7 +40,7 @@ export function AppSidebar() {
       href: "/products",
       label: "Productos",
       icon: PackageIcon,
-      badge: formatCount(products.length),
+      badge: totalProducts === undefined ? undefined : formatCount(totalProducts),
     },
     { href: "/categories", label: "Categorías", icon: LayersIcon },
   ];
