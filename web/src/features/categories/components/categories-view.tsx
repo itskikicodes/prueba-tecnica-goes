@@ -4,36 +4,36 @@ import { LayersIcon } from "lucide-react";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { EmptyState } from "@/components/shared/empty-state";
+import { ErrorState } from "@/components/shared/error-state";
 import { PageContent } from "@/components/shared/page-content";
 import { PageHeader } from "@/components/shared/page-header";
 import { ReadOnlyBadge } from "@/components/shared/read-only-badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryList } from "@/features/categories/components/category-list";
 import { SubCategoryTable } from "@/features/categories/components/sub-category-table";
-import {
-  useCategories,
-  useSubCategories,
-  useSubCategoriesByCategory,
-} from "@/features/categories/hooks/use-categories";
+import { useCategories } from "@/features/categories/hooks/use-categories";
 import { useSelectedCategory } from "@/features/categories/hooks/use-selected-category";
-import { useProducts } from "@/features/products/hooks/use-products";
-import {
-  countByCategory,
-  countBySubCategory,
-} from "@/features/products/lib/count-products";
+
+function CategoriesSkeleton() {
+  return (
+    <div role="status" aria-label="Cargando categorías" className="flex flex-wrap items-start gap-4">
+      <div className="flex flex-1 basis-[300px] flex-col gap-2 rounded-[14px] border p-2">
+        {Array.from({ length: 5 }, (_, i) => (
+          <Skeleton key={i} className="h-13 w-full" />
+        ))}
+      </div>
+      <Skeleton className="h-72 min-w-0 flex-[999_1_460px] rounded-[14px]" />
+    </div>
+  );
+}
 
 export function CategoriesView() {
-  const { data: categories } = useCategories();
-  const { data: subsByCategory } = useSubCategoriesByCategory();
-  const { data: products } = useProducts();
+  const { data: categories, isPending, isError, refetch, isFetching } = useCategories();
   const [selectedParam, setSelected] = useSelectedCategory();
 
   // Sin categoría válida en la URL se muestra la primera.
   const selected =
-    categories.find((c) => c.code === selectedParam)?.code ?? categories[0]?.code;
-  const { data: subcategories } = useSubCategories(selected ?? null);
-
-  const byCategory = countByCategory(products);
-  const bySubCategory = countBySubCategory(products);
+    categories?.find((c) => c.code === selectedParam) ?? categories?.[0];
 
   return (
     <>
@@ -44,23 +44,18 @@ export function CategoriesView() {
           description="Estructura del catálogo cargada desde el archivo oficial."
           actions={<ReadOnlyBadge />}
         />
-        {selected ? (
+        {isPending ? (
+          <CategoriesSkeleton />
+        ) : isError ? (
+          <ErrorState what="las categorías" onRetry={() => refetch()} retrying={isFetching} />
+        ) : selected ? (
           <div className="flex flex-wrap items-start gap-4">
             <CategoryList
-              categories={categories.map(({ code }) => ({
-                code,
-                subCategoryCount: subsByCategory.get(code)?.length ?? 0,
-                productCount: byCategory.get(code) ?? 0,
-              }))}
-              selected={selected}
+              categories={categories}
+              selected={selected.code}
               onSelect={setSelected}
             />
-            <SubCategoryTable
-              categoryCode={selected}
-              subcategories={subcategories}
-              productCounts={bySubCategory}
-              totalProducts={byCategory.get(selected) ?? 0}
-            />
+            <SubCategoryTable category={selected} />
           </div>
         ) : (
           <EmptyState

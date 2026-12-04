@@ -34,7 +34,7 @@ export function ProductFilters({
         <FilterSelect
           value={filters.category}
           onChange={onCategoryChange}
-          options={categories.map((c) => c.code)}
+          options={categories?.map((c) => c.code) ?? []}
           allLabel="Todas las categorías"
           label="Filtrar por categoría"
           className="flex-1 md:w-[180px] md:flex-none"
@@ -42,7 +42,7 @@ export function ProductFilters({
         <FilterSelect
           value={filters.subcategory}
           onChange={onSubcategoryChange}
-          options={subcategories.map((s) => s.code)}
+          options={subcategories?.map((s) => s.code) ?? []}
           allLabel="Todas las subcategorías"
           label="Filtrar por subcategoría"
           disabled={!filters.category}

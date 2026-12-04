@@ -185,7 +185,7 @@ export function ProductForm({ product }: ProductFormProps) {
                     <SelectValue placeholder="Selecciona una categoría" />
                   </SelectTrigger>
                   <SelectContent position="popper">
-                    {categories.map((c) => (
+                    {categories?.map((c) => (
                       <SelectItem key={c.code} value={c.code}>
                         {c.code}
                       </SelectItem>
@@ -226,7 +226,7 @@ export function ProductForm({ product }: ProductFormProps) {
                     />
                   </SelectTrigger>
                   <SelectContent position="popper">
-                    {subcategories.map((s) => (
+                    {subcategories?.map((s) => (
                       <SelectItem key={s.code} value={s.code}>
                         {s.code}
                       </SelectItem>

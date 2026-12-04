@@ -1,42 +1,25 @@
-import {
-  SAMPLE_CATEGORIES,
-  SAMPLE_SUBCATEGORIES,
-} from "@/features/categories/sample-categories";
-import type { Category, SubCategory } from "@/schemas/category.schema";
+import { useQuery } from "@tanstack/react-query";
 
-/** F1: datos de ejemplo; en F2, `GET /categories`. */
-export function useCategories(): { data: readonly Category[] } {
-  return { data: SAMPLE_CATEGORIES };
+import { categoryKeys } from "@/features/categories/query-keys";
+import { categoriesService } from "@/services/categories.service";
+
+/** Categorías con sus conteos (`GET /categories`). */
+export function useCategories() {
+  return useQuery({
+    queryKey: categoryKeys.list(),
+    queryFn: categoriesService.list,
+    // La estructura del catálogo cambia poco; los conteos se refrescan al
+    // crear o eliminar productos (F3).
+    staleTime: 5 * 60_000,
+  });
 }
 
-/**
- * Subcategorías de una categoría; vacío si no hay categoría.
- * F1: datos de ejemplo; en F2, `GET /categories/:categoryCode/subcategories`.
- */
-export function useSubCategories(categoryCode: string | null): {
-  data: readonly SubCategory[];
-} {
-  return {
-    data: categoryCode
-      ? SAMPLE_SUBCATEGORIES.filter((s) => s.categoryCode === categoryCode)
-      : [],
-  };
-}
-
-/**
- * Subcategorías agrupadas por categoría, para contarlas en el listado de
- * categorías. F1: datos de ejemplo; en F2, una llamada a
- * `GET /categories/:categoryCode/subcategories` por categoría.
- */
-export function useSubCategoriesByCategory(): {
-  data: ReadonlyMap<string, readonly SubCategory[]>;
-} {
-  const byCategory = new Map<string, SubCategory[]>();
-  for (const sub of SAMPLE_SUBCATEGORIES) {
-    byCategory.set(sub.categoryCode, [
-      ...(byCategory.get(sub.categoryCode) ?? []),
-      sub,
-    ]);
-  }
-  return { data: byCategory };
+/** Subcategorías de una categoría; no consulta si no hay categoría. */
+export function useSubCategories(categoryCode: string | null) {
+  return useQuery({
+    queryKey: categoryKeys.subcategories(categoryCode ?? ""),
+    queryFn: () => categoriesService.listSubCategories(categoryCode ?? ""),
+    enabled: Boolean(categoryCode),
+    staleTime: 5 * 60_000,
+  });
 }
