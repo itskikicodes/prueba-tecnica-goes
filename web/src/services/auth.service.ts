@@ -12,6 +12,7 @@ export const authService = {
       method: "POST",
       body: input,
       schema: accessTokenSchema,
+      auth: false,
     });
   },
 };

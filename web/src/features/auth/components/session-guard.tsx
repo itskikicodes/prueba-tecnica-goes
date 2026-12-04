@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { use, useEffect, useRef, type ReactNode } from "react";
+import { use, useEffect, type ReactNode } from "react";
 import { browser } from "react-dom";
 
 import { msUntilExpiry } from "@/lib/jwt";
@@ -15,6 +15,8 @@ const LOGIN_EXPIRED = "/login?expired=1";
  * `localStorage`, así que el guard se renderiza solo en el navegador; mientras
  * tanto se ve el fallback del Suspense que lo envuelve.
  *
+ * La sesión termina al vencer el token o cuando la API responde 401
+ * (api-client); en ambos casos se va al login con el aviso de sesión vencida.
  * Esto es experiencia de usuario: quien protege los datos es la API.
  */
 export function SessionGuard({ children }: { children: ReactNode }) {
@@ -22,31 +24,20 @@ export function SessionGuard({ children }: { children: ReactNode }) {
 
   const router = useRouter();
   const user = useSessionStore((s) => s.user);
+  const endReason = useSessionStore((s) => s.endReason);
   const signOut = useSessionStore((s) => s.signOut);
-  const remaining = user ? msUntilExpiry(user) : 0;
-  const valid = remaining > 0;
-  // Al vencer, signOut() vuelve a renderizar sin usuario: sin esto, la rama
-  // `!user` pisaría la redirección con el aviso de sesión vencida.
-  const redirecting = useRef(false);
 
   useEffect(() => {
-    if (redirecting.current) return;
     if (!user) {
-      router.replace(LOGIN);
+      router.replace(endReason === "expired" ? LOGIN_EXPIRED : LOGIN);
       return;
     }
-    const expire = () => {
-      redirecting.current = true;
-      signOut();
-      router.replace(LOGIN_EXPIRED);
-    };
-    if (remaining <= 0) {
-      expire();
-      return;
-    }
-    const timer = setTimeout(expire, remaining);
+    const timer = setTimeout(
+      () => signOut("expired"),
+      Math.max(0, msUntilExpiry(user)),
+    );
     return () => clearTimeout(timer);
-  }, [user, remaining, router, signOut]);
+  }, [user, endReason, router, signOut]);
 
-  return valid ? children : null;
+  return user && msUntilExpiry(user) > 0 ? children : null;
 }
