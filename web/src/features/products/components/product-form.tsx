@@ -68,9 +68,9 @@ export function ProductForm({ product }: ProductFormProps) {
   const errorCount = Object.keys(form.formState.errors).length;
 
   function onSubmit() {
-    // F1: datos de ejemplo. En F2 se envía con POST/PUT /products.
+    // Pendiente (F3): POST /products o PUT /products/:id.
     toast.success("Producto guardado", {
-      description: "Con datos de ejemplo: se guardará al conectar la API.",
+      description: "Todavía no se envía a la API.",
     });
     router.push("/products");
   }

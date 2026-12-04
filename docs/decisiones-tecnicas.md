@@ -167,7 +167,6 @@ Ajustes respecto al diseño:
 - El indicador "API y base de datos operativas" del menú queda oculto hasta que exista `GET /health` (HU-E2).
 - **La paginación, la búsqueda por descripción y los filtros por Categoría y SubCategoría los resuelve la API** (`GET /products` con sus parámetros). El Front guarda esos valores en la URL (nuqs) y los envía a la API; no filtra ni pagina en memoria.
 - Los conteos de productos por categoría y subcategoría vienen de la API.
-- Los datos de ejemplo usan la forma real de la API (`BEB`, `BEB-AGU`, UPC de 12 dígitos).
 - Las fechas llegan como `2026-01-15T14:30:00Z` y se muestran como en el diseño (`2026-01-15 14:30 UTC`).
 
 ### Stack
