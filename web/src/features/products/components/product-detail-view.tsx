@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronRightIcon, PencilIcon } from "lucide-react";
+import { ChevronRightIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, useRouter } from "next/navigation";
+import { useState } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { CodeBadge } from "@/components/shared/code-badge";
@@ -12,14 +13,17 @@ import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth/hooks/use-session";
+import { DeleteProductDialog } from "@/features/products/components/delete-product-dialog";
 import { ProductDescription } from "@/features/products/components/product-description";
 import { NO_DESCRIPTION } from "@/features/products/constants";
 import { useProduct } from "@/features/products/hooks/use-products";
 import { auditEntries } from "@/features/products/lib/audit-entries";
 
 export function ProductDetailView({ id }: { id: number }) {
+  const router = useRouter();
   const { isAdmin } = useSession();
   const { data: product } = useProduct(id);
+  const [deleting, setDeleting] = useState(false);
   if (!product) notFound();
 
   const title = product.upcDescription ?? NO_DESCRIPTION;
@@ -44,12 +48,18 @@ export function ProductDetailView({ id }: { id: number }) {
           }
           actions={
             isAdmin && (
-              <Button asChild variant="outline">
-                <Link href={`/products/${product.id}/edit`}>
-                  <PencilIcon />
-                  Editar
-                </Link>
-              </Button>
+              <>
+                <Button asChild variant="outline">
+                  <Link href={`/products/${product.id}/edit`}>
+                    <PencilIcon />
+                    Editar
+                  </Link>
+                </Button>
+                <Button variant="destructive" onClick={() => setDeleting(true)}>
+                  <Trash2Icon />
+                  Eliminar
+                </Button>
+              </>
             )
           }
         />
@@ -96,6 +106,14 @@ export function ProductDetailView({ id }: { id: number }) {
           </Link>
         </div>
       </PageContent>
+      {isAdmin && (
+        <DeleteProductDialog
+          product={product}
+          open={deleting}
+          onOpenChange={setDeleting}
+          onDeleted={() => router.push("/products")}
+        />
+      )}
     </>
   );
 }
