@@ -61,7 +61,7 @@ export function ProductsView() {
   function renderResults() {
     if (isPending || outOfRange) return <ProductsSkeleton />;
     if (isError && !data) {
-      return <ErrorState what="los productos" onRetry={() => refetch()} retrying={isFetching} />;
+      return <ErrorState title="No se pudieron cargar los productos" onRetry={() => refetch()} retrying={isFetching} />;
     }
     if (data.total === 0) {
       return hasFilters ? (

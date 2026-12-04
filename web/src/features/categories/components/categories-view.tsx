@@ -47,7 +47,7 @@ export function CategoriesView() {
         {isPending ? (
           <CategoriesSkeleton />
         ) : isError ? (
-          <ErrorState what="las categorías" onRetry={() => refetch()} retrying={isFetching} />
+          <ErrorState title="No se pudieron cargar las categorías" onRetry={() => refetch()} retrying={isFetching} />
         ) : selected ? (
           <div className="flex flex-wrap items-start gap-4">
             <CategoryList

@@ -50,7 +50,7 @@ export function SubCategoryTable({ category }: { category: Category }) {
           <TableSkeleton rows={category.subCategoryCount || 3} columns={3} label="Cargando subcategorías" />
         </div>
       ) : isError ? (
-        <ErrorState what="las subcategorías" onRetry={() => refetch()} retrying={isFetching} />
+        <ErrorState title="No se pudieron cargar las subcategorías" onRetry={() => refetch()} retrying={isFetching} />
       ) : (
         <Table>
           <TableHeader>

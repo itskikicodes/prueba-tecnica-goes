@@ -50,7 +50,7 @@ export function EditProductPage({ id }: { id: number }) {
           <Skeleton className="h-44 rounded-[14px]" />
         </div>
       ) : (
-        <ErrorState what="el producto" onRetry={() => refetch()} retrying={isFetching} />
+        <ErrorState title="No se pudo cargar el producto" onRetry={() => refetch()} retrying={isFetching} />
       )}
     </FormLayout>
   );

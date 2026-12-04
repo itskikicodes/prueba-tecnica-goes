@@ -8,10 +8,14 @@ import {
 import { useState, type ReactNode } from "react";
 
 import { notifyError } from "@/lib/notify-error";
-import { ApiError } from "@/services/api-client";
+import { ApiError, ApiResponseFormatError } from "@/services/api-client";
 
-/** Un 4xx no se arregla reintentando; un error de red o un 5xx, quizás. */
+/**
+ * Un 4xx o una respuesta con formato inválido no se arreglan reintentando; un
+ * error de red o un 5xx, quizás.
+ */
 function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiResponseFormatError) return false;
   if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
     return false;
   }

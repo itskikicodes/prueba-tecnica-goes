@@ -37,7 +37,7 @@ export function ProductDetailView({ id }: { id: number }) {
           {isPending ? (
             <ProductDetailSkeleton />
           ) : (
-            <ErrorState what="el producto" onRetry={() => refetch()} retrying={isFetching} />
+            <ErrorState title="No se pudo cargar el producto" onRetry={() => refetch()} retrying={isFetching} />
           )}
         </PageContent>
       </>
